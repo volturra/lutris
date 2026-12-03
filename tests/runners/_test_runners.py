@@ -1,4 +1,5 @@
 import logging
+from unittest import TestCase
 from unittest.mock import patch
 
 from lutris import runners
@@ -119,3 +120,14 @@ class GetInstalledTest(DatabaseTester):
         self.assertNotIn("libretro", installed)
         self.assertIn("linux", installed)
         logger.exception.assert_called_once()
+
+
+class ImportTaskTest(TestCase):
+    def test_task_from_command_module(self):
+        self.assertIsNotNone(runners.import_task("wine", "wineexec"))
+
+    def test_name_imported_by_command_module(self):
+        self.assertIsNone(runners.import_task("wine", "system"))
+
+    def test_runner_without_command_module(self):
+        self.assertIsNone(runners.import_task("linux", "foo"))

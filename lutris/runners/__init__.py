@@ -103,7 +103,7 @@ def import_task(runner: str, task: str) -> Callable[..., Any] | None:
         if func.__module__ == runner_module.__name__:
             return cast(Callable[..., Any], func)
         return None
-    except (AttributeError, InvalidRunnerError):
+    except (AttributeError, InvalidRunnerError, ModuleNotFoundError):
         return None
 
 
