@@ -2,6 +2,8 @@ import os
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 import requests
 
@@ -345,6 +347,19 @@ class TestLocalFiles(TestCase):
             installer = self.get_installer("$SCRIPTDIR/setup.exe", installer_file=script_path)
             installer.prepare_game_files({})
         self.assertEqual(installer.files[0].url, "file://%s/setup.exe" % os.path.realpath(script_dir))
+
+    def test_local_file_url_keeps_url_syntax_out_of_the_path(self):
+        with TemporaryDirectory() as script_dir:
+            game_dir = os.path.join(script_dir, "Game #2 at 50%")
+            os.mkdir(game_dir)
+            script_path = os.path.join(game_dir, "game.yml")
+            open(script_path, "w", encoding="utf-8").close()
+            installer = self.get_installer("$SCRIPTDIR/setup.exe", installer_file=script_path)
+            installer.prepare_game_files({})
+            file = installer.files[0]
+            setup_path = os.path.join(os.path.realpath(game_dir), "setup.exe")
+            self.assertEqual(url2pathname(urlparse(file.url).path), setup_path)
+            self.assertEqual(file.get_label(), setup_path)
 
     def test_website_script_can_use_https(self):
         installer = self.get_installer("https://example.com/setup.exe")

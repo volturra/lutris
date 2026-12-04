@@ -2,7 +2,9 @@
 
 import os
 from gettext import gettext as _
+from pathlib import Path
 from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from lutris.cache import get_url_cache_path, has_valid_custom_cache_path, save_to_cache
 from lutris.gui.widgets.download_progress_box import DownloadProgressBox
@@ -55,7 +57,8 @@ class InstallerFile:
         else:
             _url = self._file_meta
         if _url.startswith("/"):
-            return "file://" + _url
+            # Quote the path, or '#', '?' and '%' in a folder name would be read as URL syntax
+            return Path(_url).as_uri()
         return _url
 
     def set_url(self, url):
@@ -180,6 +183,8 @@ class InstallerFile:
             label = _("{file} on {host}").format(file=self.filename, host=parsed.netloc)
         elif url.startswith("N/A"):
             label = url[3:].lstrip(":")
+        elif url.startswith("file:"):
+            label = url2pathname(urlparse(url).path)
         else:
             label = url
         return gtk_safe_urls(label)
