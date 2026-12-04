@@ -12,6 +12,9 @@ from lutris.exceptions import MissingExecutableError
 from lutris.util import system
 from lutris.util.log import logger
 
+# Extraction filters are in 3.12+, and were backported to 3.10.12 and 3.11.4
+TARFILE_HAS_FILTERS = hasattr(tarfile, "data_filter")
+
 
 class ExtractError(Exception):
     """Exception raised when and archive fails to extract"""
@@ -200,7 +203,7 @@ def _do_extract(archive: str, dest: str, opener, mode: str | None = None, extrac
         _extract_AppImage(archive, dest)
     else:
         handler = opener(archive, mode)
-        if hasattr(tarfile, "data_filter"):
+        if TARFILE_HAS_FILTERS:
             # Refuse members with absolute paths, '..' or links leading outside 'dest'.
             handler.extractall(dest, filter="data")
         else:
