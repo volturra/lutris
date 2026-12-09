@@ -8,7 +8,6 @@ from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
 
 from lutris import runtime, settings
-from lutris.api import normalize_version_architecture
 from lutris.config import LutrisConfig, is_option_visible
 from lutris.database.games import get_game_by_field
 from lutris.exceptions import (
@@ -70,6 +69,7 @@ from lutris.util.wine.wine import (
     is_fsync_supported,
     is_gstreamer_build,
     is_winewayland_available,
+    normalize_wine_version,
     refresh_wine_version_cache,
 )
 
@@ -899,16 +899,12 @@ class wine(Runner):
 
         return command
 
-    def is_installed(self, flatpak_allowed: bool = True, version: str | None = None, fallback: bool = True) -> bool:
-        """Check if Wine is installed.
-        If no version is passed, checks if any version of wine is available
-        """
+    def check_installed(self, version: str | None = None, fallback: bool = True, **kwargs) -> bool:
+        """Check if Wine is installed, optionally checking for a specific version."""
         try:
             if version:
-                # We don't care where Wine is, but only if it was found at all.
                 self.get_executable(version, fallback)
                 return True
-
             return bool(get_installed_wine_versions())
         except MisconfigurationError:
             return False
@@ -926,7 +922,7 @@ class wine(Runner):
         if is_umu_managed_version(version):
             return True
         try:
-            return self.is_installed(version=version, fallback=False)
+            return self.is_installed(version=version, fallback=False, suppress_allowed=False)
         except MisconfigurationError:
             return False
 
@@ -982,7 +978,7 @@ class wine(Runner):
         version = None
         if installer.script.get(installer.runner):
             version = installer.script[installer.runner].get("version")
-            version = normalize_version_architecture(version)
+            version = normalize_wine_version(version)
         # If the installer is an extension, use the wine version from the base game
         elif installer.requires:
             db_game = get_game_by_field(installer.requires, field="installer_slug")
@@ -1015,7 +1011,7 @@ class wine(Runner):
     def adjust_installer_runner_config(self, installer_runner_config: dict[str, Any]) -> None:
         version = installer_runner_config.get("version")
         if version:
-            installer_runner_config["version"] = normalize_version_architecture(version)
+            installer_runner_config["version"] = normalize_wine_version(version)
 
     @classmethod
     def get_runner_version_and_config(cls) -> tuple[str, LutrisConfig]:
