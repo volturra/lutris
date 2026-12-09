@@ -77,12 +77,13 @@ class RunnerBox(Gtk.Box):
 
     def get_action_button(self):
         """Return an install or remove button"""
+        if self.runner.is_suppressed():
+            # Before the versions button, or a hidden Wine could never be shown again
+            return self._make_action_button("system-software-install-symbolic", self.on_unsuppress_clicked)
         if self.runner.multiple_versions:
             return self._make_action_button("system-software-install-symbolic", self.on_versions_clicked)
         if self.runner.can_uninstall():
             return self._make_action_button("edit-delete-symbolic", self.on_remove_clicked)
-        if self.runner.is_suppressed():
-            return self._make_action_button("system-software-install-symbolic", self.on_unsuppress_clicked)
         if self.runner.is_installed(suppress_allowed=False):
             flatpak_only = not self.runner.is_installed(suppress_allowed=False, flatpak_allowed=False)
             if flatpak_only and self.runner.can_install():

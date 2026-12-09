@@ -38,3 +38,15 @@ class RunnerBoxActionButtonTest(TestCase):
         button = self.get_action_button("steam")
         self.assertNotIsInstance(button, Gtk.MenuButton)
         self.assertEqual(button.get_image().get_icon_name()[0], "edit-delete-symbolic")
+
+    def test_hidden_wine_offers_to_show_it_again(self):
+        """Wine has several versions, but a hidden Wine needs the button that shows it."""
+        with (
+            patch.object(Runner, "can_uninstall", return_value=False),
+            patch.object(Runner, "is_suppressed", return_value=True),
+            patch.object(Runner, "is_installed", return_value=False),
+        ):
+            box = RunnerBox("wine")
+        with patch.object(Runner, "unsuppress") as unsuppress, patch.object(box, "emit"):
+            box.action_alignment.get_child().clicked()
+        unsuppress.assert_called_once_with()
