@@ -92,8 +92,10 @@ class ScriptInterpreter(GObject.Object, CommandsMixin):
         self.cancelled = False
         self.abort_current_task = None
         self.user_inputs = []
-        # Directories outside the game directory that the user has allowed commands to write to
+        # Directories, and single paths, outside the game directory that the user
+        # has allowed commands to write to
         self.allowed_external_paths = set()
+        self.allowed_external_files = set()
         self.current_command = 0  # Current installer command when iterating through them
         self.runners_to_install = []
         self.current_resolution = DISPLAY_MANAGER.get_current_resolution()

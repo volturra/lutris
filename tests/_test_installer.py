@@ -163,6 +163,7 @@ class TestScriptInterpreter(TestCase):
 
     def test_scripting_errors_keep_faulty_data_out_of_the_markup(self):
         interpreter = ScriptInterpreter(TEST_INSTALLER, None)
+        interpreter.target_path = "/tmp"
         params = {"src": "/nonexistent/lutris-test-source", "dst": "/tmp"}
         with self.assertRaises(ScriptingError) as context:
             interpreter.merge(params)

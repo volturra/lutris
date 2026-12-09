@@ -1111,26 +1111,26 @@ class CommandsMixin:
         """Check that a command may write to a path.
 
         Paths in the game directory, the installer cache and the Steam data
-        directory are always allowed. Logs a warning if target_path is not set
-        (can't validate). For any other path the user is prompted to allow or
-        deny the operation, and the answer is remembered so the user is not
-        asked repeatedly for the same location.
+        directory are always allowed; symlinks are resolved first, so a link
+        planted in the game directory can't lead out of it. For any other path,
+        or for every path when the script has no game directory, the user is
+        prompted to allow or deny the operation. The answer is remembered so the
+        user is not asked again for the same path.
 
         Set is_directory when the command writes a directory at the path; then
-        only that directory is remembered, not its parent.
+        everything inside that directory is allowed too. Otherwise only that one
+        path is remembered.
         """
-        if not self.target_path:
-            logger.warning("No target path set, cannot validate path for '%s': %s", command_name, path)
-            return
-
         replacements = self._get_string_replacements()
         trusted_paths = [replacements.get(variable) for variable in ("GAMEDIR", "CACHE", "STEAM_DATA_DIR")]
-        if any(system.path_contains(trusted, path) for trusted in trusted_paths):
+        if any(system.path_contains(trusted, path, resolve_symlinks=True) for trusted in trusted_paths):
             return
 
         resolved = os.path.realpath(path)
 
-        # Check if this path falls under a directory the user already allowed.
+        # Check if the user already allowed this path, or a directory holding it.
+        if resolved in self.allowed_external_files:
+            return
         for allowed in self.allowed_external_paths:
             if system.path_contains(allowed, resolved):
                 return
@@ -1139,11 +1139,10 @@ class CommandsMixin:
         # until the user responds).
         allowed = self.interpreter_ui_delegate.prompt_for_external_path(command_name, path, self.target_path)
         if allowed:
-            if is_directory or os.path.isdir(resolved):
+            if is_directory:
                 self.allowed_external_paths.add(resolved)
             else:
-                # For a file, allow its directory so sibling writes don't ask again.
-                self.allowed_external_paths.add(os.path.dirname(resolved))
+                self.allowed_external_files.add(resolved)
             logger.info("User allowed %s to write outside game directory: %s", command_name, path)
         else:
             raise ScriptingError(

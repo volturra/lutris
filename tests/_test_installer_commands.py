@@ -1,5 +1,6 @@
 import os
 import sys
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -274,16 +275,46 @@ class TestCheckPathWithinTarget(TestCase):
         with self.assertRaises(ScriptingError):
             self.check("/home/user/.config/game/settings.ini")
 
-    def test_without_target_path_nothing_is_checked(self):
+    def test_without_target_path_every_write_prompts(self):
         self.interpreter.target_path = None
-        self.check("/anywhere/at/all")
+        self.delegate.prompt_for_external_path.return_value = False
+        with self.assertRaises(ScriptingError):
+            self.check("/anywhere/at/all")
+        self.delegate.prompt_for_external_path.assert_called_once_with("test", "/anywhere/at/all", None)
+
+    def test_without_target_path_cache_and_steam_do_not_prompt(self):
+        self.interpreter.target_path = None
+        self.check(os.path.join(self.interpreter.cache_path, "patch"))
+        self.check("/steam/steamapps/common/Game/steam_appid.txt")
         self.delegate.prompt_for_external_path.assert_not_called()
 
-    def test_allowed_file_allows_its_siblings(self):
+    def test_allowed_file_is_remembered_alone(self):
         self.delegate.prompt_for_external_path.return_value = True
-        self.check("/home/user/.config/game/settings.ini")
-        self.check("/home/user/.config/game/other.ini")
+        self.check("/home/user/readme.txt")
+        self.check("/home/user/readme.txt")
         self.assertEqual(self.delegate.prompt_for_external_path.call_count, 1)
+        self.check("/home/user/.bashrc")
+        self.assertEqual(self.delegate.prompt_for_external_path.call_count, 2)
+
+    def test_symlink_out_of_game_directory_prompts(self):
+        with TemporaryDirectory() as root:
+            game_dir = os.path.join(root, "Games", "test")
+            os.makedirs(game_dir)
+            os.symlink("../..", os.path.join(game_dir, "escape"))
+            self.interpreter.target_path = game_dir
+            self.delegate.prompt_for_external_path.return_value = False
+            with self.assertRaises(ScriptingError):
+                self.check(os.path.join(game_dir, "escape", "pwned.txt"))
+            self.delegate.prompt_for_external_path.assert_called_once()
+
+    def test_symlink_inside_game_directory_does_not_prompt(self):
+        with TemporaryDirectory() as root:
+            game_dir = os.path.join(root, "test")
+            os.makedirs(os.path.join(game_dir, "data"))
+            os.symlink("data", os.path.join(game_dir, "link"))
+            self.interpreter.target_path = game_dir
+            self.check(os.path.join(game_dir, "link", "file.txt"))
+            self.delegate.prompt_for_external_path.assert_not_called()
 
     def test_allowed_directory_does_not_allow_its_siblings(self):
         self.delegate.prompt_for_external_path.return_value = True

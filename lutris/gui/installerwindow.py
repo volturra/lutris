@@ -403,20 +403,29 @@ class InstallerWindow(ModelessDialog, DialogInstallUIDelegate, ScriptInterpreter
         result = [False]
 
         def _show_dialog():
+            if target_path:
+                question = _(
+                    "The installer command <b>{command}</b> wants to write to:\n"
+                    "<b>{path}</b>\n\n"
+                    "This is outside the game directory:\n"
+                    "<b>{gamedir}</b>\n\n"
+                    "Do you want to allow this?"
+                ).format(
+                    command=gtk_safe(command_name),
+                    path=gtk_safe(get_display_path(path)),
+                    gamedir=gtk_safe(get_display_path(target_path)),
+                )
+            else:
+                question = _(
+                    "The installer command <b>{command}</b> wants to write to:\n"
+                    "<b>{path}</b>\n\n"
+                    "This installer has no game directory.\n\n"
+                    "Do you want to allow this?"
+                ).format(command=gtk_safe(command_name), path=gtk_safe(get_display_path(path)))
             dialog = QuestionDialog(
                 {
                     "title": _("Write outside game directory"),
-                    "question": _(
-                        "The installer command <b>{command}</b> wants to write to:\n"
-                        "<b>{path}</b>\n\n"
-                        "This is outside the game directory:\n"
-                        "<b>{gamedir}</b>\n\n"
-                        "Do you want to allow this?"
-                    ).format(
-                        command=gtk_safe(command_name),
-                        path=gtk_safe(get_display_path(path)),
-                        gamedir=gtk_safe(get_display_path(target_path)),
-                    ),
+                    "question": question,
                     "parent": self,
                 }
             )
