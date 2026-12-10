@@ -1,6 +1,7 @@
 """libretro runner"""
 
 import os
+from collections.abc import Callable
 from gettext import gettext as _
 from operator import itemgetter
 from zipfile import ZipFile
@@ -286,23 +287,30 @@ class libretro(Runner):
     def get_version(self, use_default=True):
         return self.game_config["core"]
 
-    def is_installed(self, flatpak_allowed: bool = True, core=None) -> bool:
+    def check_installed(self, core=None, **kwargs) -> bool:
+        core = core or kwargs.get("version")
         if not core and self.has_explicit_config and self.game_config.get("core"):
             core = self.game_config["core"]
         if not core or self.runner_config.get("runner_executable"):
-            return super().is_installed(flatpak_allowed=flatpak_allowed)
+            return super().check_installed(**kwargs)
         is_core_installed = system.path_exists(self.get_core_path(core))
-        return super().is_installed(flatpak_allowed=flatpak_allowed) and is_core_installed
+        return super().check_installed(**kwargs) and is_core_installed
 
     def is_installed_for(self, interpreter):
         core = interpreter.installer.script["game"].get("core")
-        return self.is_installed(core=core)
+        return self.is_installed(core=core, suppress_allowed=False)
 
     def get_installer_runner_version(self, installer, use_runner_config: bool = True) -> str:
         version = installer.script["game"].get("core")
         if not version:
             raise UnspecifiedVersionError(_("The installer does not specify the libretro 'core' version."))
         return version
+
+    def supports_version_install(self):
+        """Libretro does NOT really support installing a specific version, however
+        it abuses the version parameter to install/uninstall its core plugins
+        """
+        return True
 
     def install(self, install_ui_delegate, version=None, callback=None):
         captured_super = super()  # super() does not work inside install_core()
@@ -318,10 +326,18 @@ class libretro(Runner):
             else:
                 captured_super.install(install_ui_delegate, version, on_installed)
 
-        if not super().is_installed():
+        if not super().is_installed(suppress_allowed=False):
             captured_super.install(install_ui_delegate, version=None, callback=install_core)
         else:
             captured_super.install(install_ui_delegate, version, on_installed)
+
+    def uninstall(self, uninstall_callback: Callable[[], None] | None = None, version: str | None = None) -> None:
+        if not version:
+            return super().uninstall(uninstall_callback)
+
+        core_so_path = self.get_core_path(core=version)
+        if system.path_exists(core_so_path):
+            system.remove_folder(core_so_path, uninstall_callback)
 
     def get_run_data(self):
         return {

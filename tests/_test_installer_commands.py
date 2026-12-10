@@ -1,5 +1,6 @@
 import os
 import sys
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -98,6 +99,27 @@ class TestExecuteCommand(TestCase):
         with self.assertRaisesRegex(ScriptingError, "file and command can't be used at the same time"):
             self.interpreter.execute({"file": sys.executable, "command": "echo test"})
         self.process.assert_not_called()
+
+
+class TestWineTask(TestCase):
+    def test_eject_disc_accepts_injected_wine_arguments(self):
+        """task() gives every wine task wine_path, prefix and arch; eject_disc must accept them."""
+        installer = {
+            "script": {"game": {"arch": "win32"}},
+            "version": "test",
+            "game_slug": "test",
+            "name": "test",
+            "slug": "test",
+            "runner": "wine",
+        }
+        interpreter = ScriptInterpreter(installer)
+        with (
+            patch.object(ScriptInterpreter, "get_wine_path", return_value="/usr/bin/wine"),
+            patch("lutris.runners.commands.wine.wineexec") as wineexec,
+        ):
+            interpreter.task({"name": "eject_disc"})
+        wineexec.assert_called_once()
+        self.assertEqual(wineexec.call_args.kwargs["arch"], "win32")
 
 
 class TestMonitorTaskReturnCode(TestCase):
@@ -227,3 +249,98 @@ class TestGogdlSetupPath(TestCase):
 
     def test_completion_text_left_alone_after_real_update(self):
         self.assertIsNone(self.run_repair_or_update("update"))
+
+
+class TestCheckPathWithinTarget(TestCase):
+    def setUp(self):
+        installer = {
+            "script": {"game": {"exe": "test"}},
+            "version": "test",
+            "game_slug": "test",
+            "name": "test",
+            "slug": "test",
+            "runner": "linux",
+        }
+        self.delegate = Mock()
+        self.delegate.service = None
+        self.delegate.appid = None
+        self.interpreter = ScriptInterpreter(installer, self.delegate)
+        self.interpreter.target_path = "/games/test"
+        steam_patch = patch("lutris.installer.interpreter.steam")
+        steam_patch.start().steam.return_value.steam_data_dir = "/steam"
+        self.addCleanup(steam_patch.stop)
+
+    def check(self, path, **kwargs):
+        self.interpreter._check_path_within_target(path, "test", **kwargs)
+
+    def test_trusted_directories_do_not_prompt(self):
+        for path in (
+            "/games/test",
+            "/games/test/data/file.txt",
+            os.path.join(self.interpreter.cache_path, "patch"),
+            "/steam/steamapps/common/Game/steam_appid.txt",
+        ):
+            with self.subTest(path=path):
+                self.check(path)
+        self.delegate.prompt_for_external_path.assert_not_called()
+
+    def test_parent_reference_out_of_game_directory_prompts(self):
+        self.delegate.prompt_for_external_path.return_value = True
+        self.check("/games/test/../steam/drive_c/file.dll")
+        self.delegate.prompt_for_external_path.assert_called_once_with(
+            "test", "/games/test/../steam/drive_c/file.dll", "/games/test"
+        )
+
+    def test_denied_path_raises(self):
+        self.delegate.prompt_for_external_path.return_value = False
+        with self.assertRaises(ScriptingError):
+            self.check("/home/user/.config/game/settings.ini")
+
+    def test_without_target_path_every_write_prompts(self):
+        self.interpreter.target_path = None
+        self.delegate.prompt_for_external_path.return_value = False
+        with self.assertRaises(ScriptingError):
+            self.check("/anywhere/at/all")
+        self.delegate.prompt_for_external_path.assert_called_once_with("test", "/anywhere/at/all", None)
+
+    def test_without_target_path_cache_and_steam_do_not_prompt(self):
+        self.interpreter.target_path = None
+        self.check(os.path.join(self.interpreter.cache_path, "patch"))
+        self.check("/steam/steamapps/common/Game/steam_appid.txt")
+        self.delegate.prompt_for_external_path.assert_not_called()
+
+    def test_allowed_file_is_remembered_alone(self):
+        self.delegate.prompt_for_external_path.return_value = True
+        self.check("/home/user/readme.txt")
+        self.check("/home/user/readme.txt")
+        self.assertEqual(self.delegate.prompt_for_external_path.call_count, 1)
+        self.check("/home/user/.bashrc")
+        self.assertEqual(self.delegate.prompt_for_external_path.call_count, 2)
+
+    def test_symlink_out_of_game_directory_prompts(self):
+        with TemporaryDirectory() as root:
+            game_dir = os.path.join(root, "Games", "test")
+            os.makedirs(game_dir)
+            os.symlink("../..", os.path.join(game_dir, "escape"))
+            self.interpreter.target_path = game_dir
+            self.delegate.prompt_for_external_path.return_value = False
+            with self.assertRaises(ScriptingError):
+                self.check(os.path.join(game_dir, "escape", "pwned.txt"))
+            self.delegate.prompt_for_external_path.assert_called_once()
+
+    def test_symlink_inside_game_directory_does_not_prompt(self):
+        with TemporaryDirectory() as root:
+            game_dir = os.path.join(root, "test")
+            os.makedirs(os.path.join(game_dir, "data"))
+            os.symlink("data", os.path.join(game_dir, "link"))
+            self.interpreter.target_path = game_dir
+            self.check(os.path.join(game_dir, "link", "file.txt"))
+            self.delegate.prompt_for_external_path.assert_not_called()
+
+    def test_allowed_directory_does_not_allow_its_siblings(self):
+        self.delegate.prompt_for_external_path.return_value = True
+        self.check("/home/user/.local/share/game", is_directory=True)
+        self.check("/home/user/.local/share/game/saves/1.sav")
+        self.assertEqual(self.delegate.prompt_for_external_path.call_count, 1)
+        self.check("/home/user/.local/share/other-game", is_directory=True)
+        self.assertEqual(self.delegate.prompt_for_external_path.call_count, 2)

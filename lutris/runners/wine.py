@@ -3,15 +3,15 @@
 # pylint: disable=too-many-lines
 import os
 import shlex
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
 
 from lutris import runtime, settings
-from lutris.api import normalize_version_architecture
 from lutris.config import LutrisConfig, is_option_visible
 from lutris.database.games import get_game_by_field
 from lutris.exceptions import (
+    DirectoryNotFoundError,
     EsyncLimitError,
     FsyncUnsupportedError,
     MisconfigurationError,
@@ -59,6 +59,7 @@ from lutris.util.wine.wine import (
     WINE_PATHS,
     are_wine_versions_cached,
     detect_arch,
+    find_wine_runner_dir_for_version,
     get_default_wine_version,
     get_installed_wine_versions,
     get_overrides_env,
@@ -70,6 +71,7 @@ from lutris.util.wine.wine import (
     is_fsync_supported,
     is_gstreamer_build,
     is_winewayland_available,
+    normalize_wine_version,
     refresh_wine_version_cache,
 )
 
@@ -899,19 +901,35 @@ class wine(Runner):
 
         return command
 
-    def is_installed(self, flatpak_allowed: bool = True, version: str | None = None, fallback: bool = True) -> bool:
-        """Check if Wine is installed.
-        If no version is passed, checks if any version of wine is available
-        """
+    def supports_version_install(self) -> bool:
+        """Wine supports install/uninstall by version"""
+        return True
+
+    def check_installed(self, version: str | None = None, fallback: bool = True, **kwargs) -> bool:
+        """Check if Wine is installed, optionally checking for a specific version."""
         try:
             if version:
-                # We don't care where Wine is, but only if it was found at all.
                 self.get_executable(version, fallback)
                 return True
-
             return bool(get_installed_wine_versions())
         except MisconfigurationError:
             return False
+
+    def uninstall(self, uninstall_callback: Callable[[], None] | None = None, version: str | None = None) -> None:
+        """Uninstalls wine runner with the specific version string if installed
+        Invokes the uninstall_callback on successful of the removal of the runner
+
+        If the runner directory does not exist, raises a DirectoryNotFoundError
+        If there is an error removing the runner directory, the TrashPortal raises a RuntimeError
+        """
+        if not version:
+            return super().uninstall(uninstall_callback)
+
+        runner_path = find_wine_runner_dir_for_version(version)
+        if runner_path and os.path.isdir(runner_path):
+            system.remove_folder(runner_path, completion_function=uninstall_callback)
+        else:
+            raise DirectoryNotFoundError(directory=runner_path)
 
     def is_installed_for(self, interpreter):
         try:
@@ -926,13 +944,13 @@ class wine(Runner):
         if is_umu_managed_version(version):
             return True
         try:
-            return self.is_installed(version=version, fallback=False)
+            return self.is_installed(version=version, fallback=False, suppress_allowed=False)
         except MisconfigurationError:
             return False
 
     def install(self, install_ui_delegate, version=None, callback=None):
         if is_missing_ge_proton_release(version):
-            self.install_ge_proton(install_ui_delegate, version, callback=callback)
+            self.install_ge_proton(install_ui_delegate, version or "", callback=callback)
             return
         # umu manages Proton on demand; these versions have no downloadable Wine build,
         # so "installing" one is a no-op. Skipping here keeps the installer flow, the
@@ -982,7 +1000,7 @@ class wine(Runner):
         version = None
         if installer.script.get(installer.runner):
             version = installer.script[installer.runner].get("version")
-            version = normalize_version_architecture(version)
+            version = normalize_wine_version(version)
         # If the installer is an extension, use the wine version from the base game
         elif installer.requires:
             db_game = get_game_by_field(installer.requires, field="installer_slug")
@@ -1015,7 +1033,7 @@ class wine(Runner):
     def adjust_installer_runner_config(self, installer_runner_config: dict[str, Any]) -> None:
         version = installer_runner_config.get("version")
         if version:
-            installer_runner_config["version"] = normalize_version_architecture(version)
+            installer_runner_config["version"] = normalize_wine_version(version)
 
     @classmethod
     def get_runner_version_and_config(cls) -> tuple[str, LutrisConfig]:
