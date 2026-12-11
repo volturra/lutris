@@ -284,12 +284,10 @@ class mame(Runner):  # pylint: disable=invalid-name
     @property
     def config_dir(self) -> str:
         """Return the folder MAME reads its ini files from."""
-        # The runner archive ships no mame.ini, so one there was written by -createconfig;
-        # once it exists, never switch away from it.
-        if system.path_exists(os.path.join(MAME_RUNNER_DIR, "mame.ini")):
-            return MAME_RUNNER_DIR
-        # Settings the user made in ~/.mame. An empty ~/.mame is a leftover from older
-        # Lutris versions, which created it on every launch.
+        # Settings the user made in ~/.mame come first. Older Lutris versions read from
+        # ~/.mame but ran -createconfig in the runner folder, so a mame.ini there doesn't
+        # mean the settings live there. An empty ~/.mame is a leftover from those versions,
+        # which created it on every launch.
         if _has_ini_files(LEGACY_CONFIG_DIR):
             return LEGACY_CONFIG_DIR
         # Not Lutris's own MAME build (e.g. the Flatpak): use MAME's usual folder.
