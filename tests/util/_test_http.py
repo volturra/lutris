@@ -1,7 +1,9 @@
+import socket
+import urllib.error
 import urllib.request
 from http.cookiejar import CookieJar
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from gi.repository import GLib
 
@@ -138,3 +140,75 @@ class TestProxyLogging(TestCase):
         self.assertNotIn("SECRET_PASS", output)
         self.assertIn("http://proxy.example:3128", output)
         self.assertIn("https://auth.gog.com", output)
+
+
+class TestResponseCleanup(TestCase):
+    def make_response(self):
+        response = MagicMock()
+
+        # Like a real HTTPResponse, leaving a 'with' block closes it and lets any
+        # exception propagate.
+        def close_on_exit(*_args):
+            response.close()
+            return False
+
+        response.__enter__.return_value = response
+        response.__exit__.side_effect = close_on_exit
+        response.getheaders.return_value = []
+        response.getcode.return_value = 200
+        response.info.return_value = {}
+        return response
+
+    def test_closes_response_after_success(self):
+        response = self.make_response()
+        response.read.side_effect = [b"test content", b""]
+        with patch.object(http, "get_opener", return_value=None):
+            request = http.Request("https://example.invalid/")
+        with patch.object(http.urllib.request, "urlopen", return_value=response):
+            self.assertEqual(request.get().content, b"test content")
+        response.close.assert_called_once()
+
+    def test_closes_response_after_read_timeout(self):
+        response = self.make_response()
+        response.read.side_effect = socket.timeout("synthetic read timeout")
+        with patch.object(http, "get_opener", return_value=None):
+            request = http.Request("https://example.invalid/")
+        with patch.object(http.urllib.request, "urlopen", return_value=response):
+            with self.assertRaises(http.HTTPError):
+                request.get()
+        response.close.assert_called_once()
+
+    def test_closes_response_after_malformed_content_length(self):
+        response = self.make_response()
+        response.info.return_value = {"Content-Length": "not-a-number"}
+        with patch.object(http, "get_opener", return_value=None):
+            request = http.Request("https://example.invalid/")
+        with patch.object(http.urllib.request, "urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                request.get()
+        response.close.assert_called_once()
+
+
+class TestErrorRedaction(TestCase):
+    URL = "https://auth.gog.com/token?grant_type=refresh_token&refresh_token=SECRET_TOKEN"
+
+    def make_request(self):
+        with patch.object(http, "get_opener", return_value=None):
+            return http.Request(self.URL, redacted_query_parameters=("refresh_token",))
+
+    def test_connection_error_hides_token(self):
+        request = self.make_request()
+        error = urllib.error.URLError("synthetic failure")
+        with patch.object(http.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(http.HTTPError) as context:
+                request.get()
+        self.assertNotIn("SECRET_TOKEN", str(context.exception))
+        self.assertIn("auth.gog.com", str(context.exception))
+
+    def test_unauthorized_error_hides_token(self):
+        request = self.make_request()
+        error = urllib.error.HTTPError(self.URL, 401, "Unauthorized", None, None)
+        with patch.object(http.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(http.UnauthorizedAccessError) as context:
+                request.get()
+        self.assertNotIn("SECRET_TOKEN", str(context.exception))
