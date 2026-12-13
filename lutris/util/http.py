@@ -201,7 +201,7 @@ class Request:
         try:
             req = urllib.request.Request(url=self.url, data=data, headers=self.headers, method=method)
         except ValueError as ex:
-            raise HTTPError("Failed to create HTTP request to %s: %s" % (self.url, ex)) from ex
+            raise HTTPError("Failed to create HTTP request to %s: %s" % (self.redacted_url, ex)) from ex
         try:
             if self.opener:
                 request = self.opener.open(req, timeout=self.timeout)
@@ -209,12 +209,12 @@ class Request:
                 request = urllib.request.urlopen(req, timeout=self.timeout)
         except urllib.error.HTTPError as error:
             if error.code == 401:
-                raise UnauthorizedAccessError("Access to %s denied" % self.url) from error
+                raise UnauthorizedAccessError("Access to %s denied" % self.redacted_url) from error
             raise HTTPError("%s" % error, code=error.code) from error
         except CertificateError as error:
             raise HTTPError("%s" % error, code=0) from error
         except (socket.timeout, urllib.error.URLError) as error:
-            raise HTTPError("Unable to connect to server %s: %s" % (self.url, error)) from error
+            raise HTTPError("Unable to connect to server %s: %s" % (self.redacted_url, error)) from error
 
         with request:
             self.response_headers = request.getheaders()
@@ -273,7 +273,9 @@ class Request:
             try:
                 return json.loads(_raw_json)
             except json.decoder.JSONDecodeError as err:
-                raise ValueError(f"JSON response from {self.url} could not be decoded: '{_raw_json[:80]}'") from err
+                raise ValueError(
+                    f"JSON response from {self.redacted_url} could not be decoded: '{_raw_json[:80]}'"
+                ) from err
         return {}
 
     @property

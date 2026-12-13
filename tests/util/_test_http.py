@@ -1,4 +1,5 @@
 import socket
+import urllib.error
 import urllib.request
 from http.cookiejar import CookieJar
 from unittest import TestCase
@@ -186,3 +187,28 @@ class TestResponseCleanup(TestCase):
             with self.assertRaises(ValueError):
                 request.get()
         response.close.assert_called_once()
+
+
+class TestErrorRedaction(TestCase):
+    URL = "https://auth.gog.com/token?grant_type=refresh_token&refresh_token=SECRET_TOKEN"
+
+    def make_request(self):
+        with patch.object(http, "get_opener", return_value=None):
+            return http.Request(self.URL, redacted_query_parameters=("refresh_token",))
+
+    def test_connection_error_hides_token(self):
+        request = self.make_request()
+        error = urllib.error.URLError("synthetic failure")
+        with patch.object(http.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(http.HTTPError) as context:
+                request.get()
+        self.assertNotIn("SECRET_TOKEN", str(context.exception))
+        self.assertIn("auth.gog.com", str(context.exception))
+
+    def test_unauthorized_error_hides_token(self):
+        request = self.make_request()
+        error = urllib.error.HTTPError(self.URL, 401, "Unauthorized", None, None)
+        with patch.object(http.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(http.UnauthorizedAccessError) as context:
+                request.get()
+        self.assertNotIn("SECRET_TOKEN", str(context.exception))
