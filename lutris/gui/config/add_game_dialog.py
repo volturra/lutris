@@ -48,4 +48,3 @@ class AddGameDialog(GameDialogCommon):
             self.info_box.name_entry.set_text(name)
         if self.info_box:
             self.info_box.grab_focus()
-        self.show_all()
