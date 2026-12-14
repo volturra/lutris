@@ -303,16 +303,19 @@ def winekill(prefix, arch=WINE_DEFAULT_ARCH, wine_path="", env=None, initial_pid
     """Kill processes in Wine prefix."""
 
     initial_pids = initial_pids or []
-    if not env:
-        # Callers that pass an env have the user's variables merged into it already;
-        # when we build our own (the installer calls us with no env at all) we must
-        # do the same, or settings like UMU_RUNTIME_UPDATE won't apply here.
+    if not env or "WINEPREFIX" not in env:
+        # Callers that pass a full Wine env have the user's variables merged into it
+        # already; the installer passes only the script's env (or none), so build the
+        # rest ourselves, or settings like UMU_RUNTIME_UPDATE won't apply here and
+        # wineserver -k would target the default prefix instead of this one.
         if not runner:
             runner = import_runner("wine")()
-        env = dict(runner.system_config.get("env") or {})
-        env.update({"WINEARCH": arch, "GAMEID": proton.DEFAULT_GAMEID})
+        base_env = dict(runner.system_config.get("env") or {})
+        base_env.update({"WINEARCH": arch, "GAMEID": proton.DEFAULT_GAMEID})
         if prefix:
-            env["WINEPREFIX"] = prefix
+            base_env["WINEPREFIX"] = prefix
+        base_env.update(env or {})
+        env = base_env
     env["PROTON_VERB"] = "runinprefix"  # must not block until the game exits, that would be sily!
 
     # An empty wine_path counts as a Proton path, so resolve it before we decide
