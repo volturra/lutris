@@ -63,7 +63,10 @@ class SetLocationDialog(ModalDialog):
 
     @property
     def new_location(self) -> str:
-        return self._game_location_chooser.get_path()
+        """The chosen folder, with ~ expanded (the entry only does this when it loses
+        focus) and any trailing slash removed."""
+        path = self._game_location_chooser.get_path()
+        return os.path.normpath(os.path.expanduser(path)) if path else ""
 
     def on_button_toggled(self, button: Gtk.CheckButton, action: str) -> None:
         if button.get_active():
@@ -76,5 +79,8 @@ class SetLocationDialog(ModalDialog):
 
     def _update_ok_button(self) -> None:
         # A game can only already be in a folder that exists; moving creates it.
+        # A relative path would be taken from wherever Lutris happens to be running.
         location = self.new_location
-        self._ok_button.set_sensitive(bool(location) and (self.action == MOVE_ACTION or os.path.isdir(location)))
+        self._ok_button.set_sensitive(
+            os.path.isabs(location) and (self.action == MOVE_ACTION or os.path.isdir(location))
+        )
