@@ -62,6 +62,32 @@ class TestLibretroCoreInfo(unittest.TestCase):
         self.write_core_info("puae", "Amiga")
         self.assertEqual(self.get_platform("puae"), "Amiga")
 
+    def test_prelaunch_installs_firmware_in_configured_system_directory(self):
+        root = Path(self.temp_dir.name)
+        bios = root / "bios"
+        bios.mkdir()
+        (bios / "source.bin").write_bytes(b"test")
+        system_dir = root / "custom system"
+        config = root / "retroarch.cfg"
+        config.write_text(f'system_directory = "{system_dir}"\n')
+        info = Path(self.retroarch_dir) / "info" / "test_libretro.info"
+        info.parent.mkdir()
+        info.write_text(
+            'firmware_count = "1"\n'
+            'firmware0_path = "firmware.bin"\n'
+            'notes = "(!) firmware.bin (md5): 098f6bcd4621d373cade4e832627b4f6"\n'
+        )
+        runner = libretro()
+        runner.config = MagicMock(game_config={"core": "test"}, runner_config={"config_file": str(config)})
+        with (
+            patch.object(libretro_module, "LutrisConfig") as lutris_config,
+            patch("lutris.util.retroarch.firmware.FIRMWARE_CACHE_PATH", str(root / "bios-files.json")),
+        ):
+            lutris_config.return_value.raw_system_config = {"bios_path": str(bios)}
+            runner.prelaunch()
+
+        self.assertEqual((system_dir / "firmware.bin").read_bytes(), b"test")
+
     @patch("lutris.runners.libretro.requests.get")
     def test_failed_download_is_not_cached(self, mock_get):
         mock_get.side_effect = requests.ConnectionError("Read timed out.")
@@ -69,6 +95,56 @@ class TestLibretroCoreInfo(unittest.TestCase):
             get_libretro_cores()
         self.write_core_info("mgba", "Game Boy Advance")
         self.assertEqual(get_libretro_cores(), [("mgba", "mgba", "Game Boy Advance")])
+
+    def test_use_managed_core_when_missing_from_configured_directory(self):
+        retroarch = Path(self.retroarch_dir)
+        (retroarch / "retroarch").touch()
+        rom = retroarch / "game.gba"
+        rom.touch()
+        configured = Path(self.temp_dir.name) / "custom cores"
+        configured.mkdir()
+        config = retroarch / "retroarch.cfg"
+        config.write_text(f'libretro_directory = "{configured}"\n')
+        runner = libretro()
+        runner.config = MagicMock(
+            game_config={"core": "mgba", "main_file": str(rom)}, runner_config={}, system_config={}
+        )
+        self.assertFalse(runner.check_installed())
+
+        managed_core = retroarch / "cores" / "mgba_libretro.so"
+        managed_core.parent.mkdir()
+        managed_core.touch()
+        self.assertTrue(runner.check_installed())
+        self.assertIn(f"--libretro={managed_core}", runner.play()["command"])
+
+        custom_core = configured / "mgba_libretro.so"
+        custom_core.touch()
+        self.assertIn(f"--libretro={custom_core}", runner.play()["command"])
+
+    def test_version_uninstall_only_targets_cores_installed_by_lutris(self):
+        retroarch = Path(self.retroarch_dir)
+        (retroarch / "retroarch").touch()
+        managed = retroarch / "cores"
+        managed.mkdir()
+        configured = Path(self.temp_dir.name) / "custom cores"
+        configured.mkdir()
+        (retroarch / "retroarch.cfg").write_text(f'libretro_directory = "{configured}"\n')
+        runner = libretro()
+        runner.config = MagicMock(runner_config={}, game_config={})
+
+        for core in ("managed", "both"):
+            (managed / f"{core}_libretro.so").touch()
+        for core in ("external", "both"):
+            (configured / f"{core}_libretro.so").touch()
+
+        for core in ("managed", "both"):
+            with self.subTest(core=core), patch("lutris.util.system.remove_folder") as remove:
+                runner.uninstall(version=core)
+                remove.assert_called_once_with(str(managed / f"{core}_libretro.so"), None)
+
+        with patch("lutris.util.system.remove_folder") as remove:
+            runner.uninstall(version="external")
+            remove.assert_not_called()
 
     @staticmethod
     def _create_tarfile(arcpath, file_info, data: bytes):

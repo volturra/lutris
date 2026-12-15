@@ -60,6 +60,14 @@ class TestMoveGame(TestCase):
         self.assertEqual(self.get_directory(), str(target))
         self.assertEqual(self.get_game_config()["main_file"], str(target / "doom.wad"))
 
+    def test_missing_destination_is_created_and_the_game_moves_inside_it(self):
+        self.destination.rmdir()
+        target = self.destination / "doom"
+        self.assertEqual(self.move(), str(target))
+        self.assertTrue((target / "doom.wad").is_file())
+        self.assertEqual(self.get_directory(), str(target))
+        self.assertEqual(self.get_game_config()["main_file"], str(target / "doom.wad"))
+
     def test_paths_that_only_start_with_the_old_location_are_kept(self):
         self.move()
         self.assertEqual(self.get_game_config()["files"], [str(self.neighbour / "extra.wad")])
@@ -72,9 +80,43 @@ class TestMoveGame(TestCase):
         self.assertEqual(self.get_directory(), str(self.old))
         self.assertEqual(self.get_game_config()["main_file"], str(self.old / "doom.wad"))
 
+    def test_set_directory_updates_paths_without_moving_files(self):
+        new_directory = self.destination / "doom"
+        Game(self.game_id).set_directory(str(new_directory), no_signal=True)
+        self.assertTrue((self.old / "doom.wad").is_file())
+        self.assertFalse(new_directory.exists())
+        self.assertEqual(self.get_directory(), str(new_directory))
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+        self.assertEqual(self.get_game_config()["files"], [str(self.neighbour / "extra.wad")])
+
+    def test_set_directory_keeps_unsaved_config_changes(self):
+        new_directory = self.destination / "doom"
+        game = Game(self.game_id)
+        game.config.game_level["game"]["args"] = "-nomonsters"
+        game.set_directory(str(new_directory), no_signal=True)
+        self.assertEqual(self.get_game_config()["args"], "-nomonsters")
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+        # The game's own config is reloaded with the new paths
+        self.assertEqual(game.config.game_level["game"]["main_file"], str(new_directory / "doom.wad"))
+
     def test_failed_move_is_reported_and_the_game_keeps_its_location(self):
         with patch("lutris.game.shutil.move", side_effect=OSError("No space left on device")):
             with self.assertRaises(OSError):
                 self.move()
         self.assertEqual(self.get_directory(), str(self.old))
         self.assertEqual(self.get_game_config()["main_file"], str(self.old / "doom.wad"))
+
+    def test_set_directory_to_the_parent_folder_updates_paths(self):
+        """The new location's text is part of the old one; the paths must still change."""
+        new_directory = self.root / "library"
+        Game(self.game_id).set_directory(str(new_directory), no_signal=True)
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+
+    def test_set_directory_to_a_folder_inside_the_old_one(self):
+        """Paths already inside the new location aren't moved down another level."""
+        new_directory = self.old / "doom"
+        game = Game(self.game_id)
+        game.config.game_level["game"]["args"] = str(new_directory / "save")
+        game.set_directory(str(new_directory), no_signal=True)
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+        self.assertEqual(self.get_game_config()["args"], str(new_directory / "save"))

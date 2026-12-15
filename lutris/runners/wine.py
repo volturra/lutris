@@ -38,7 +38,7 @@ from lutris.runners.commands.wine import (  # noqa: F401 pylint: disable=unused-
 )
 from lutris.runners.runner import RunDataDict, Runner
 from lutris.util import system
-from lutris.util.display import DISPLAY_MANAGER, get_default_dpi, is_display_x11
+from lutris.util.display import get_default_dpi, get_display_manager, is_display_x11
 from lutris.util.graphics import drivers, vkquery
 from lutris.util.http import HTTPError
 from lutris.util.linux import LINUX_SYSTEM
@@ -162,6 +162,12 @@ def _get_dxvk_warning() -> str | None:
         ) % (driver_info["version"],)
 
     return None
+
+
+def _get_virtual_desktop_resolution_choices() -> list[tuple[str, str]]:
+    """Return resolutions for the virtual desktop; 'Auto' leaves the size to match the screen."""
+    resolutions = get_display_manager().get_resolutions()
+    return [(_("Auto"), "")] + list(zip(resolutions, resolutions))
 
 
 def _get_simple_vulkan_support_error(option_key: str, config: LutrisConfig, feature: str) -> str | None:
@@ -558,8 +564,11 @@ class wine(Runner):
             "visible": _is_pre_proton,
             "conditional_on": "Desktop",
             "advanced": True,
-            "choices": DISPLAY_MANAGER.get_resolutions,
-            "help": _("The size of the virtual desktop in pixels."),
+            "choices": _get_virtual_desktop_resolution_choices,
+            "default": "",
+            "help": _(
+                "The size of the virtual desktop in pixels.\n<b>Auto:</b> the same as the screen's current resolution"
+            ),
         },
         {
             "option": "Dpi",

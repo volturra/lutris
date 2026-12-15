@@ -228,3 +228,23 @@ class TestOpenWineTerminal(TestCase):
         cwd, env = self.open_wine_terminal(None, "/games/game")
         self.assertEqual(cwd, "/games/game")
         self.assertNotIn("WINEPREFIX", env)
+
+
+class TestWinekillEnv(TestCase):
+    def kill(self, env):
+        runner = SimpleNamespace(system_config={"env": {"UMU_RUNTIME_UPDATE": "0"}})
+        with patch.object(wine_commands.system, "execute") as execute:
+            wine_commands.winekill("/games/foo", arch="win64", wine_path="/wine/bin/wine", env=env, runner=runner)
+        return execute.call_args.kwargs["env"]
+
+    def test_installer_script_env_keeps_the_prefix(self):
+        """The installer passes the script's env; the kill must still target this prefix."""
+        env = self.kill({"DXVK_HUD": "1"})
+        self.assertEqual(env["WINEPREFIX"], "/games/foo")
+        self.assertEqual(env["WINEARCH"], "win64")
+        self.assertEqual(env["UMU_RUNTIME_UPDATE"], "0")
+        self.assertEqual(env["DXVK_HUD"], "1")
+
+    def test_full_env_is_used_as_given(self):
+        env = self.kill({"WINEPREFIX": "/games/foo", "CUSTOM": "x"})
+        self.assertEqual(env, {"WINEPREFIX": "/games/foo", "CUSTOM": "x", "PROTON_VERB": "runinprefix"})
