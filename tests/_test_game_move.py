@@ -105,3 +105,18 @@ class TestMoveGame(TestCase):
                 self.move()
         self.assertEqual(self.get_directory(), str(self.old))
         self.assertEqual(self.get_game_config()["main_file"], str(self.old / "doom.wad"))
+
+    def test_set_directory_to_the_parent_folder_updates_paths(self):
+        """The new location's text is part of the old one; the paths must still change."""
+        new_directory = self.root / "library"
+        Game(self.game_id).set_directory(str(new_directory), no_signal=True)
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+
+    def test_set_directory_to_a_folder_inside_the_old_one(self):
+        """Paths already inside the new location aren't moved down another level."""
+        new_directory = self.old / "doom"
+        game = Game(self.game_id)
+        game.config.game_level["game"]["args"] = str(new_directory / "save")
+        game.set_directory(str(new_directory), no_signal=True)
+        self.assertEqual(self.get_game_config()["main_file"], str(new_directory / "doom.wad"))
+        self.assertEqual(self.get_game_config()["args"], str(new_directory / "save"))

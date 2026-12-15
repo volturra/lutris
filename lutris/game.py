@@ -1226,14 +1226,22 @@ class Game:
         with the same paths in the new one, and reloads the config from it."""
         # Only replace the old location as a whole path, not where it is just the
         # start of a longer name ('/games/doom' must not match '/games/doom2').
-        old_path = re.compile(re.escape(old_location) + r"(?=/|$|[\s'\"])")
+        path_end = r"(?=/|$|[\s'\"])"
+        old_path = re.compile(re.escape(old_location) + path_end)
+        # When the new location is inside the old one, a path already in it also
+        # starts with the old location; leave those alone.
+        new_path = re.compile(re.escape(new_location) + path_end)
+        new_is_inside_old = system.path_contains(old_location, new_location) and old_location != new_location
+
+        def replace(match: re.Match) -> str:
+            if new_is_inside_old and new_path.match(match.string, match.start()):
+                return match.group(0)
+            return new_location
+
         with open(config_path, encoding="utf-8") as config_file:
             new_config = ""
             for line in config_file.readlines():
-                if new_location in line:
-                    new_config += line
-                else:
-                    new_config += old_path.sub(lambda _match: new_location, line)
+                new_config += old_path.sub(replace, line)
         with open(config_path, "w", encoding="utf-8") as config_file:
             config_file.write(new_config)
         self.reload_config()
