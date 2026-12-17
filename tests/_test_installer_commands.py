@@ -277,6 +277,24 @@ class TestGogdlSetupPath(TestCase):
         self.interpreter.gogdl_setup({"game_id": "1", "dlcs": "2", "preserve_manifest": True})
         self.get_setup_commands.assert_called_once_with("1", self.game_dir, {"2"})
 
+    def test_dlc_setup_runs_in_the_base_games_prefix(self):
+        """A DLC's 'extends' script has no prefix of its own; use the base game's."""
+        self.interpreter.installer.script = {"extends": "some-game"}
+        self.interpreter.installer.extends = "some-game"
+        base_game = {"configpath": "some-game-123", "installed": 1, "directory": self.tmp.name}
+        base_config = Mock(game_config={"prefix": "/games/some-game/pfx"})
+        with (
+            patch.object(ScriptInterpreter, "_get_game_dependency", return_value=base_game),
+            patch("lutris.installer.commands.LutrisConfig", return_value=base_config) as config,
+        ):
+            self.interpreter.gogdl_setup({"game_id": "1", "dlcs": "2", "preserve_manifest": True})
+        config.assert_called_once_with(runner_slug="wine", game_config_id="some-game-123")
+        self.assertEqual(self.task.call_args.args[0]["prefix"], "/games/some-game/pfx")
+
+    def test_game_setup_uses_the_scripts_own_prefix(self):
+        self.interpreter.gogdl_setup({"game_id": "1"})
+        self.assertNotIn("prefix", self.task.call_args.args[0])
+
     def test_update_and_repair_do_not_repeat_setup(self):
         for command in ("update", "repair"):
             self.interpreter.gogdl_setup({"game_id": "1", "command": command})

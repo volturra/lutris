@@ -939,6 +939,17 @@ class CommandsMixin:
             self._run_gogdl_game_setup(game_id, game_path, dlcs if preserve_manifest else None)
         logger.info("GOG depot download completed for %s", game_id)
 
+    def _get_extended_game_prefix(self):
+        """Return the Wine prefix of the game an 'extends' script (such as a GOG DLC)
+        adds to. Such a script has no 'game' section of its own, so Wine tasks would
+        otherwise make a new prefix at the root of the game's folder."""
+        if self.installer.script.get("game", {}).get("prefix") or not self.installer.extends:
+            return None
+        game = self._get_game_dependency(self.installer.extends)
+        if not game or not game.get("configpath"):
+            return None
+        return LutrisConfig(runner_slug="wine", game_config_id=game["configpath"]).game_config.get("prefix")
+
     def _run_gogdl_game_setup(self, game_id, install_path, dlcs):
         """Run GOG's setup for what was just downloaded: the DLCs given by a comma
         separated string, or everything installed if that's not what 'dlcs' is."""
@@ -950,15 +961,17 @@ class CommandsMixin:
         self.interpreter_ui_delegate.report_status(_("Running GOG game setup..."))
         try:
             for executable, arguments in get_setup_commands(game_id, game_path, product_ids):
-                self.task(
-                    {
-                        "name": "wineexec",
-                        "executable": executable,
-                        "args": shlex.join(arguments),
-                        "blocking": True,
-                        "proton_verb": "run",
-                    }
-                )
+                task = {
+                    "name": "wineexec",
+                    "executable": executable,
+                    "args": shlex.join(arguments),
+                    "blocking": True,
+                    "proton_verb": "run",
+                }
+                prefix = self._get_extended_game_prefix()
+                if prefix:
+                    task["prefix"] = prefix
+                self.task(task)
         except Exception as ex:
             # Many games run without this, so it's not worth failing the install
             logger.exception("GOG game setup failed for %s: %s", game_id, ex)
