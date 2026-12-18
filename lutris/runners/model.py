@@ -26,7 +26,7 @@ def _append_args_string(arguments: list[str], option_dict: Any, config: dict[str
         option_arg = option_dict.get("argument")
         if isinstance(option_arg, str) and len(option_arg) > 0:
             arguments.append(option_arg)
-        arguments.append(option_value)
+        arguments.append(str(option_value))
 
 
 def _append_args_number(arguments: list[str], option_dict: Any, config: dict[str, Any]):
@@ -55,13 +55,14 @@ def _append_args_bool(arguments: list[str], option_dict: Any, config: dict[str, 
 def _append_args_choice(arguments: list[str], option_dict: Any, config: dict[str, Any]):
     option_key = option_dict.get("option")
     value = config.get(option_key)
-    if isinstance(value, str) and value == "off":
+    # YAML reads an unquoted 'off' as False
+    if value is False or value == "off":
         return
     if value is not None:
         option_arg = option_dict.get("argument")
         if isinstance(option_arg, str) and len(option_arg) > 0:
             arguments.append(option_arg)
-        arguments.append(value)
+        arguments.append(str(value))
 
 
 def _append_args_multi_string(arguments: list[str], option_dict: Any, config: dict[str, Any]):
@@ -76,7 +77,7 @@ def _append_args_multi_string(arguments: list[str], option_dict: Any, config: di
         option_arg = option_dict.get("argument")
         if isinstance(option_arg, str) and len(option_arg) > 0:
             arguments.append(option_arg)
-        arguments += str_list
+        arguments += [str(value) for value in str_list]
 
 
 def _append_args_command_line(arguments: list[str], option_dict: Any, config: dict[str, Any]):

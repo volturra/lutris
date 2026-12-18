@@ -348,9 +348,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_argument": "True"}, ["--choice", "True"], True),
-            OptionConfigParams({"choice_argument": 7}, ["--choice", 7], True),
-            OptionConfigParams({"choice_argument": False}, ["--choice", False], True),
-            OptionConfigParams({"choice_argument": 14.0}, ["--choice", 14.0], True),
+            OptionConfigParams({"choice_argument": 7}, ["--choice", "7"], True),
+            OptionConfigParams({"choice_argument": False}, [], True),
+            OptionConfigParams({"choice_argument": 14.0}, ["--choice", "14.0"], True),
             # Having an empty string choice make sense for selecting from a drop-down
             OptionConfigParams({"choice_argument": ""}, ["--choice", ""], True),
             # Check 'off' special case here
@@ -367,9 +367,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_no_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_no_argument": 7}, [7], True),
-            OptionConfigParams({"choice_no_argument": False}, [False], True),
-            OptionConfigParams({"choice_no_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_no_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_no_argument": False}, [], True),
+            OptionConfigParams({"choice_no_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice make sense for selecting from a drop-down
             OptionConfigParams({"choice_no_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -387,9 +387,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_empty_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_empty_argument": 7}, [7], True),
-            OptionConfigParams({"choice_empty_argument": False}, [False], True),
-            OptionConfigParams({"choice_empty_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_empty_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_empty_argument": False}, [], True),
+            OptionConfigParams({"choice_empty_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice make sense for selecting from a drop-down
             OptionConfigParams({"choice_empty_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -407,9 +407,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_entry_argument": "True"}, ["choice-with-entry", "True"], True),
-            OptionConfigParams({"choice_with_entry_argument": 7}, ["choice-with-entry", 7], True),
-            OptionConfigParams({"choice_with_entry_argument": False}, ["choice-with-entry", False], True),
-            OptionConfigParams({"choice_with_entry_argument": 14.0}, ["choice-with-entry", 14.0], True),
+            OptionConfigParams({"choice_with_entry_argument": 7}, ["choice-with-entry", "7"], True),
+            OptionConfigParams({"choice_with_entry_argument": False}, [], True),
+            OptionConfigParams({"choice_with_entry_argument": 14.0}, ["choice-with-entry", "14.0"], True),
             # Having an empty string choice_with_entry make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_entry_argument": ""}, ["choice-with-entry", ""], True),
             # Check 'off' special case here
@@ -426,9 +426,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_entry_no_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_with_entry_no_argument": 7}, [7], True),
-            OptionConfigParams({"choice_with_entry_no_argument": False}, [False], True),
-            OptionConfigParams({"choice_with_entry_no_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_with_entry_no_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_with_entry_no_argument": False}, [], True),
+            OptionConfigParams({"choice_with_entry_no_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice_with_entry make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_entry_no_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -446,9 +446,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_entry_empty_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_with_entry_empty_argument": 7}, [7], True),
-            OptionConfigParams({"choice_with_entry_empty_argument": False}, [False], True),
-            OptionConfigParams({"choice_with_entry_empty_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_with_entry_empty_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_with_entry_empty_argument": False}, [], True),
+            OptionConfigParams({"choice_with_entry_empty_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice_with_entry make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_entry_empty_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -466,9 +466,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_search_argument": "True"}, ["choice-with-search", "True"], True),
-            OptionConfigParams({"choice_with_search_argument": 7}, ["choice-with-search", 7], True),
-            OptionConfigParams({"choice_with_search_argument": False}, ["choice-with-search", False], True),
-            OptionConfigParams({"choice_with_search_argument": 14.0}, ["choice-with-search", 14.0], True),
+            OptionConfigParams({"choice_with_search_argument": 7}, ["choice-with-search", "7"], True),
+            OptionConfigParams({"choice_with_search_argument": False}, [], True),
+            OptionConfigParams({"choice_with_search_argument": 14.0}, ["choice-with-search", "14.0"], True),
             # Having an empty string choice_with_search make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_search_argument": ""}, ["choice-with-search", ""], True),
             # Check 'off' special case here
@@ -485,9 +485,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_search_no_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_with_search_no_argument": 7}, [7], True),
-            OptionConfigParams({"choice_with_search_no_argument": False}, [False], True),
-            OptionConfigParams({"choice_with_search_no_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_with_search_no_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_with_search_no_argument": False}, [], True),
+            OptionConfigParams({"choice_with_search_no_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice_with_search make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_search_no_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -505,9 +505,9 @@ TEST_OPTION_TYPES_PARAMS: list[OptionTestParams] = [
         },
         [
             OptionConfigParams({"choice_with_search_empty_argument": "True"}, ["True"], True),
-            OptionConfigParams({"choice_with_search_empty_argument": 7}, [7], True),
-            OptionConfigParams({"choice_with_search_empty_argument": False}, [False], True),
-            OptionConfigParams({"choice_with_search_empty_argument": 14.0}, [14.0], True),
+            OptionConfigParams({"choice_with_search_empty_argument": 7}, ["7"], True),
+            OptionConfigParams({"choice_with_search_empty_argument": False}, [], True),
+            OptionConfigParams({"choice_with_search_empty_argument": 14.0}, ["14.0"], True),
             # Having an empty string choice_with_search make sense for selecting from a drop-down
             OptionConfigParams({"choice_with_search_empty_argument": ""}, [""], True),
             # Check 'off' special case here
@@ -786,3 +786,24 @@ class TestModelRunnerCache(unittest.TestCase):
             model_runner = ModelRunner()
             model_runner.from_dict(test_dict)
             self.assertNotEqual(model_runner.human_name, "ModelRunner")
+
+
+class TestYamlTypedOptionValues(unittest.TestCase):
+    """YAML turns unquoted values such as 'off' or '60' into booleans and numbers;
+    the command line must still get strings, and 'off' must still drop the option."""
+
+    def test_choice_off_read_as_false_is_dropped(self):
+        from lutris.runners.model import _append_args_choice
+
+        arguments: list[str] = []
+        _append_args_choice(arguments, {"option": "region", "argument": "-R"}, {"region": False})
+        self.assertEqual(arguments, [])
+
+    def test_numeric_values_become_strings(self):
+        from lutris.runners.model import _append_args_choice, _append_args_multi_string, _append_args_string
+
+        arguments: list[str] = []
+        _append_args_choice(arguments, {"option": "fps", "argument": "-f"}, {"fps": 60})
+        _append_args_string(arguments, {"option": "level", "argument": "-l"}, {"level": 3})
+        _append_args_multi_string(arguments, {"option": "ids"}, {"ids": [1, "b"]})
+        self.assertEqual(arguments, ["-f", "60", "-l", "3", "1", "b"])
