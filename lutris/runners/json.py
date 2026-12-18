@@ -55,7 +55,10 @@ def load_json_runners_from_dir(json_dir: Path) -> dict[Any, Any]:
         # Continue if loaded data is not a dictionary or it is empty
         if not isinstance(json_data, dict) or not json_data:
             continue
-        runner_name = json_data.get("name") or json_path.stem
+        runner_name = json_data.get("name")
+        if not isinstance(runner_name, str) or not runner_name:
+            # The validator reports a bad name; type() would raise on it first.
+            runner_name = json_path.stem
         runner_class = type(runner_name, (JsonRunner,), {"json_path": json_path})
         if can_create_runner(runner_class, json_path):
             json_runners[runner_name] = runner_class

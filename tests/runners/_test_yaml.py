@@ -85,6 +85,15 @@ class TestYamlLoadRunners(unittest.TestCase):
 
         self.assertEqual(list(runner_dict), ["good-runner"])
 
+    def test_definition_with_a_non_string_name_is_skipped(self):
+        """YAML reads 'name: 1942' as a number; that must not stop Lutris from starting."""
+        (self.runner_dir / "numbered.yml").write_text("name: 1942\nhuman_name: Numbered\n")
+
+        with self.assertLogs(logger, level="ERROR"):
+            runner_dict = yaml_runner.load_yaml_runners()
+
+        self.assertEqual(runner_dict, {})
+
 
 TEST_SYSTEM_RELPATH = "system/runners/system_runner.yml"
 TEST_LOCAL_RELPATH = "local/runners/override_runner.yml"

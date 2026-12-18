@@ -57,7 +57,10 @@ def load_yaml_runners_from_dir(yaml_dir: Path) -> dict[Any, Any]:
             if not isinstance(yaml_data, dict) or not yaml_data:
                 logger.warning("Failed to parse YAML runner file %s", yaml_path)
                 continue
-        runner_name = yaml_data.get("name") or yaml_path.stem
+        runner_name = yaml_data.get("name")
+        if not isinstance(runner_name, str) or not runner_name:
+            # The validator reports a bad name; type() would raise on it first.
+            runner_name = yaml_path.stem
         runner_class = type(runner_name, (YamlRunner,), {"yaml_path": yaml_path})
         if can_create_runner(runner_class, yaml_path):
             yaml_runners[runner_name] = runner_class
