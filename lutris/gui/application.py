@@ -127,10 +127,30 @@ class LutrisApplication(Gtk.Application):
         except GLib.Error as e:
             logger.exception(e)
 
+        # Names of the options that take a value, for _get_option_values()
+        self._value_option_names: list[str] = []
         if hasattr(self, "add_main_option"):
             self.add_arguments()
         else:
             ErrorDialog(_("Your Linux distribution is too old. Lutris won't function properly."))
+
+    def add_main_option(self, long_name, short_name, flags, arg, description, arg_description):
+        if long_name != GLib.OPTION_REMAINING and arg in (GLib.OptionArg.STRING, GLib.OptionArg.STRING_ARRAY):
+            self._value_option_names.append(long_name)
+        super().add_main_option(long_name, short_name, flags, arg, description, arg_description)
+
+    def _get_option_values(self, options: GLib.VariantDict) -> set[str]:
+        """Return the values given on the command line to options that take one."""
+        values = set()
+        for name in self._value_option_names:
+            value = options.lookup_value(name)
+            if value is None:
+                continue
+            if value.get_type_string() == "as":
+                values.update(value.get_strv())
+            else:
+                values.add(value.get_string())
+        return values
 
     def add_arguments(self) -> None:
         if hasattr(self, "set_option_context_summary"):
@@ -686,7 +706,9 @@ class LutrisApplication(Gtk.Application):
         # steal that argument as a leftover file to open.
         local_path = None
         if not options.contains("install"):
-            local_path = first_local_path_from_args([*remaining, *argv], command_line.get_cwd())
+            local_path = first_local_path_from_args(
+                [*remaining, *argv], command_line.get_cwd(), option_values=self._get_option_values(options)
+            )
         if local_path:
             logger.info("Opening local file %s", local_path)
             # Keep the client up: Dialog.run() during do_command_line never
