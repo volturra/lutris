@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlparse
 
@@ -137,10 +138,19 @@ def resolve_local_file_arg(arg: str, cwd: str | None = None) -> str | None:
     return os.path.abspath(path)
 
 
-def first_local_path_from_args(args: list[str], cwd: str | None = None) -> str | None:
-    """Return the first leftover argument that is a local file, if any."""
+def first_local_path_from_args(
+    args: list[str], cwd: str | None = None, option_values: Collection[str] = ()
+) -> str | None:
+    """Return the first leftover argument that is a local file, if any.
+    Arguments in option_values were consumed as the values of options, like the
+    'cfg/autoexec.cfg' in '--launch-args-append cfg/autoexec.cfg', so they are skipped."""
     for arg in args:
-        if looks_like_lutris_invocation(arg) or looks_like_python_interpreter(arg) or arg.startswith("-"):
+        if (
+            arg in option_values
+            or looks_like_lutris_invocation(arg)
+            or looks_like_python_interpreter(arg)
+            or arg.startswith("-")
+        ):
             continue
         path = resolve_local_file_arg(arg, cwd)
         if path:

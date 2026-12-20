@@ -127,10 +127,30 @@ class LutrisApplication(Gtk.Application):
         except GLib.Error as e:
             logger.exception(e)
 
+        # Names of the options that take a value, for _get_option_values()
+        self._value_option_names: list[str] = []
         if hasattr(self, "add_main_option"):
             self.add_arguments()
         else:
             ErrorDialog(_("Your Linux distribution is too old. Lutris won't function properly."))
+
+    def add_main_option(self, long_name, short_name, flags, arg, description, arg_description):
+        if long_name != GLib.OPTION_REMAINING and arg in (GLib.OptionArg.STRING, GLib.OptionArg.STRING_ARRAY):
+            self._value_option_names.append(long_name)
+        super().add_main_option(long_name, short_name, flags, arg, description, arg_description)
+
+    def _get_option_values(self, options: GLib.VariantDict) -> set[str]:
+        """Return the values given on the command line to options that take one."""
+        values = set()
+        for name in self._value_option_names:
+            value = options.lookup_value(name)
+            if value is None:
+                continue
+            if value.get_type_string() == "as":
+                values.update(value.get_strv())
+            else:
+                values.add(value.get_string())
+        return values
 
     def add_arguments(self) -> None:
         if hasattr(self, "set_option_context_summary"):
@@ -341,6 +361,22 @@ class LutrisApplication(Gtk.Application):
             None,
         )
         self.add_main_option("submit-issue", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE, _("Submit an issue"), None)
+        self.add_main_option(
+            "launch-config-name",
+            0,
+            GLib.OptionFlags.NONE,
+            GLib.OptionArg.STRING,
+            _("Specify launch config to use for lutris:rungame/game-identifier and lutris:rungameid/numerical-id."),
+            None,
+        )
+        self.add_main_option(
+            "launch-args-append",
+            0,
+            GLib.OptionFlags.NONE,
+            GLib.OptionArg.STRING_ARRAY,
+            _("Launch Arguments to forward to game. Arguments are appended after regular args"),
+            None,
+        )
         self.add_main_option(
             GLib.OPTION_REMAINING,
             0,
@@ -670,7 +706,9 @@ class LutrisApplication(Gtk.Application):
         # steal that argument as a leftover file to open.
         local_path = None
         if not options.contains("install"):
-            local_path = first_local_path_from_args([*remaining, *argv], command_line.get_cwd())
+            local_path = first_local_path_from_args(
+                [*remaining, *argv], command_line.get_cwd(), option_values=self._get_option_values(options)
+            )
         if local_path:
             logger.info("Opening local file %s", local_path)
             # Keep the client up: Dialog.run() during do_command_line never
@@ -694,6 +732,12 @@ class LutrisApplication(Gtk.Application):
         service = installer_info["service"]
         appid = installer_info["appid"]
         launch_config_name = installer_info["launch_config_name"]
+
+        if launch_config_var := options.lookup_value("launch-config-name"):
+            launch_config_name = launch_config_var.get_string()
+
+        append_args_var = options.lookup_value("launch-args-append")
+        launch_append_args = append_args_var.get_strv() if append_args_var else []
 
         revision = installer_info["revision"]
 
@@ -814,7 +858,7 @@ class LutrisApplication(Gtk.Application):
 
             game = Game(str(db_game["id"]))
             game.game_error.register(on_error)
-            game.launch(CommandLineUIDelegate(launch_config_name))
+            game.launch(CommandLineUIDelegate(launch_config_name, launch_args_append=launch_append_args))
 
             if game.state == game.STATE_STOPPED and self.window and not self.window.is_visible():
                 self.quit()

@@ -319,3 +319,23 @@ class TestLibraryLookup(TestCase):
         self.assertTrue(is_windows_executable("/tmp/a.exe"))
         self.assertTrue(is_windows_executable("/tmp/a.msi"))
         self.assertFalse(is_windows_executable("/tmp/a.sh"))
+
+
+class TestOptionValuesAreNotLocalFiles(TestCase):
+    """Values of options like --launch-args-append are not files to open."""
+
+    def test_option_values_are_skipped(self):
+        argv = [
+            "/usr/bin/lutris",
+            "lutris:rungame/quake",
+            "--launch-args-append",
+            "+exec",
+            "--launch-args-append",
+            "cfg/autoexec.cfg",
+        ]
+        self.assertEqual(first_local_path_from_args(argv, cwd="/home/u"), "/home/u/cfg/autoexec.cfg")
+        self.assertIsNone(first_local_path_from_args(argv, cwd="/home/u", option_values={"+exec", "cfg/autoexec.cfg"}))
+
+    def test_a_file_after_the_option_values_is_still_found(self):
+        argv = ["/usr/bin/lutris", "--launch-config-name", "Server/Dedicated", "/tmp/game.exe"]
+        self.assertEqual(first_local_path_from_args(argv, option_values={"Server/Dedicated"}), "/tmp/game.exe")
