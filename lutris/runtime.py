@@ -211,7 +211,8 @@ class RuntimeUpdater:
         out unless 'include_ignored' is set."""
         from lutris.runners import get_installed
 
-        if not self.runtime_versions:
+        # Like the runtime components, runners are only updated when runtime updates are on
+        if not self.update_runtime or not self.runtime_versions:
             return []
         updaters = [RunnerUpdater(runner) for runner in get_installed() if runner.get_available_update()]
         return [u for u in updaters if include_ignored or not u.is_ignored]

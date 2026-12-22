@@ -278,6 +278,7 @@ class TestRunnerUpdater(TestRunnerVersions):
         self.addCleanup(installed_patch.stop)
         self.runtime_updater = RuntimeUpdater.__new__(RuntimeUpdater)
         self.runtime_updater.runtime_versions = {"runners": {}}
+        self.runtime_updater.update_runtime = True
 
     def test_legacy_installs_need_confirmation(self):
         self.make_legacy_install()
@@ -291,6 +292,12 @@ class TestRunnerUpdater(TestRunnerVersions):
         self.default_version_info = get_version_info(NEW_VERSION)
         (updater,) = self.runtime_updater.create_runner_updaters()
         self.assertFalse(updater.replaces_legacy_install)
+
+    def test_no_runner_updates_when_runtime_updates_are_off(self):
+        self.make_versioned_install(OLD_VERSION)
+        self.default_version_info = get_version_info(NEW_VERSION)
+        self.runtime_updater.update_runtime = False
+        self.assertEqual(self.runtime_updater.create_runner_updaters(), [])
 
     def test_up_to_date_runners_have_no_updater(self):
         self.make_versioned_install(NEW_VERSION)
