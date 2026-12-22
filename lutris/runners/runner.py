@@ -30,7 +30,8 @@ from lutris.util.graphics.gpu import get_gpus
 from lutris.util.linux import LINUX_SYSTEM
 from lutris.util.log import logger
 from lutris.util.process import Process
-from lutris.util.steam_runtime import Runtime, is_runtime_available, parse_runtime
+from lutris.util.steam_runtime import Runtime, get_runtime_command, is_runtime_available, parse_runtime
+from lutris.util.steam_runtime import get_runtime_env as get_container_runtime_env
 
 if TYPE_CHECKING:
     from lutris.api import RunnerVersionDict
@@ -597,6 +598,13 @@ class Runner:  # pylint: disable=too-many-public-methods
         command_data = self.get_run_data()
         command: list[str] = command_data.get("command")
         env = (command_data.get("env") or {}).copy()
+
+        # A build made for a runtime container needs it when run alone too, as
+        # get_runtime() takes the Lutris runtime away from it.
+        runtime = self.get_runtime()
+        if runtime.is_container:
+            command = get_runtime_command(runtime, command)
+            env.update(get_container_runtime_env(runtime))
 
         self.prelaunch()
 

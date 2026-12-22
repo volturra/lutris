@@ -121,3 +121,34 @@ class TestLaunchParameters(TestCase):
         command, env = self.get_launch_parameters("wine", {"runtime": Runtime.STEAMRT4.value})
         self.assertEqual(command, GAME_COMMAND)
         self.assertNotIn("RUNTIMEPATH", env)
+
+
+class TestRunningARunnerAlone(TestCase):
+    """A runner run by itself, not to play a game, still runs in its runtime."""
+
+    def run_runner(self, runtime):
+        from lutris.runners.runner import Runner
+
+        runner = Runner()
+        runner.runnable_alone = True
+        with (
+            patch.object(proton, "get_umu_path", return_value=UMU_PATH),
+            patch.object(Runner, "is_installed", return_value=True),
+            patch.object(Runner, "get_run_data", return_value={"command": ["/runners/fake/bin/fake"], "env": {}}),
+            patch.object(Runner, "get_runtime", return_value=runtime),
+            patch.object(Runner, "prelaunch"),
+            patch("lutris.runners.runner.MonitoredCommand") as monitored_command,
+        ):
+            runner.run(None)
+        args, kwargs = monitored_command.call_args
+        return args[0], kwargs["env"]
+
+    def test_a_runner_made_for_a_container_runs_in_it(self):
+        command, env = self.run_runner(Runtime.STEAMRT4)
+        self.assertEqual(command, [UMU_PATH, "/runners/fake/bin/fake"])
+        self.assertEqual(env["RUNTIMEPATH"], "steamrt4")
+
+    def test_a_runner_for_the_host_runs_directly(self):
+        command, env = self.run_runner(Runtime.HOST)
+        self.assertEqual(command, ["/runners/fake/bin/fake"])
+        self.assertNotIn("RUNTIMEPATH", env)
