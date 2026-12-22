@@ -266,6 +266,17 @@ class TestInstallerLibraries(LibraryTestCase):
         interpreter._on_libraries_installed(None, LibraryDownloadError([PNG]))
         self.finish_install.assert_called_once_with()
 
+    def test_a_cancelled_installation_is_not_finished_after_the_download(self):
+        png = Library(PNG, I386)
+        self.server.add(png, NEW_VERSION)
+        interpreter = self.get_interpreter({"system": {"libraries": {PNG: I386}}})
+        with patch("lutris.installer.interpreter.AsyncCall") as async_call:
+            interpreter._iter_commands()
+        install_libraries, on_libraries_installed = async_call.call_args.args
+        interpreter.cancelled = True
+        on_libraries_installed(install_libraries(), None)
+        self.finish_install.assert_not_called()
+
     def test_games_without_libraries_finish_right_away(self):
         interpreter = self.get_interpreter({})
         interpreter._iter_commands()

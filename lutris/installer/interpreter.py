@@ -427,6 +427,9 @@ class ScriptInterpreter(GObject.Object, CommandsMixin):
         install_libraries(self._get_libraries())
 
     def _on_libraries_installed(self, _result, error):
+        if self.cancelled:
+            # The installation was cancelled and reverted while the libraries downloaded
+            return
         if error:
             # Not worth failing the installation: the download is attempted again when the game starts
             logger.error("Could not download the libraries of the game: %s", error)
