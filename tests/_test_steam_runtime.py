@@ -1,0 +1,156 @@
+from unittest import TestCase
+from unittest.mock import patch
+
+from lutris.config import LutrisConfig
+from lutris.runner_interpreter import get_launch_parameters
+from lutris.runners import import_runner
+from lutris.runners.wine import wine
+from lutris.util.steam_runtime import Runtime, get_runtime_command, get_runtime_env, parse_runtime
+from lutris.util.test_config import setup_test_environment
+from lutris.util.wine import proton
+
+setup_test_environment()
+
+UMU_PATH = "/opt/umu/umu-run"
+GAME_COMMAND = ["/games/quake/quake", "-fullscreen"]
+LIBRARY_PATHS = ["/games/quake/lib", "/games/quake/lib32"]
+# The wrappers enabled by default depend on what the system has installed
+NO_WRAPPERS = {"gamemode": False, "mangohud": False, "gamescope": False}
+
+
+class TestSteamRuntime(TestCase):
+    def setUp(self):
+        umu_patch = patch.object(proton, "get_umu_path", return_value=UMU_PATH)
+        umu_patch.start()
+        self.addCleanup(umu_patch.stop)
+
+    def test_parse_runtime(self):
+        self.assertEqual(parse_runtime("scout"), Runtime.SCOUT)
+        self.assertEqual(parse_runtime(None), Runtime.AUTO)
+        self.assertEqual(parse_runtime("nope", default=Runtime.HOST), Runtime.HOST)
+
+    def test_host_commands_are_left_alone(self):
+        for runtime in (Runtime.HOST, Runtime.AUTO):
+            self.assertEqual(get_runtime_command(runtime, GAME_COMMAND, LIBRARY_PATHS), GAME_COMMAND)
+            self.assertEqual(get_runtime_env(runtime), {})
+
+    def test_container_commands_run_through_umu(self):
+        for runtime in (Runtime.SCOUT, Runtime.STEAMRT3, Runtime.STEAMRT4):
+            self.assertEqual(get_runtime_command(runtime, GAME_COMMAND), [UMU_PATH, *GAME_COMMAND])
+            self.assertEqual(get_runtime_env(runtime)["GAMEID"], proton.DEFAULT_GAMEID)
+
+    def test_each_container_has_its_own_environment(self):
+        self.assertEqual(get_runtime_env(Runtime.STEAMRT4)["RUNTIMEPATH"], "steamrt4")
+        self.assertEqual(get_runtime_env(Runtime.STEAMRT3)["RUNTIMEPATH"], "steamrt3")
+        self.assertEqual(get_runtime_env(Runtime.SCOUT)["PROTONPATH"], "umu-scout")
+        self.assertNotIn("UMU_NO_PROTON", get_runtime_env(Runtime.SCOUT))
+
+    def test_library_paths_are_set_inside_the_container(self):
+        command = get_runtime_command(Runtime.STEAMRT4, GAME_COMMAND, LIBRARY_PATHS)
+        self.assertEqual(command[0], UMU_PATH)
+        self.assertEqual(command[-len(GAME_COMMAND) :], GAME_COMMAND)
+        self.assertIn(":".join(LIBRARY_PATHS), command)
+
+
+class TestLaunchParameters(TestCase):
+    def setUp(self):
+        umu_patch = patch.object(proton, "get_umu_path", return_value=UMU_PATH)
+        umu_patch.start()
+        self.addCleanup(umu_patch.stop)
+        # The DLL managers need their runtime components installed, and only affect DLL overrides
+        dll_patch = patch.object(wine, "get_dll_managers", return_value={})
+        dll_patch.start()
+        self.addCleanup(dll_patch.stop)
+
+    def get_launch_parameters(self, runner_name, system_config, ld_library_path=None):
+        runner = import_runner(runner_name)(LutrisConfig(runner_slug=runner_name))
+        runner.system_config.update(NO_WRAPPERS)
+        runner.system_config.update(system_config)
+        gameplay_info = {"command": list(GAME_COMMAND)}
+        if ld_library_path:
+            gameplay_info["ld_library_path"] = ld_library_path
+        return get_launch_parameters(runner, gameplay_info)
+
+    def test_native_games_run_in_scout_by_default(self):
+        command, env = self.get_launch_parameters("linux", {})
+        self.assertEqual(command, [UMU_PATH, *GAME_COMMAND])
+        self.assertEqual(env["PROTONPATH"], "umu-scout")
+
+    def test_native_games_can_run_on_the_host(self):
+        command, env = self.get_launch_parameters("linux", {"runtime": Runtime.HOST.value})
+        self.assertEqual(command, GAME_COMMAND)
+        self.assertNotIn("RUNTIMEPATH", env)
+        self.assertNotIn("PROTONPATH", env)
+
+    def test_native_games_run_on_the_host_without_umu(self):
+        with patch("lutris.runners.runner.is_runtime_available", return_value=False):
+            command, env = self.get_launch_parameters("linux", {})
+        self.assertEqual(command, GAME_COMMAND)
+        self.assertNotIn("PROTONPATH", env)
+
+    def test_other_runners_run_on_the_host_by_default(self):
+        # Without a build made for a runtime, whatever the machine running the tests has installed
+        with patch.object(import_runner("scummvm"), "get_current_version", return_value=None):
+            command, env = self.get_launch_parameters("scummvm", {})
+        self.assertEqual(command, GAME_COMMAND)
+        self.assertNotIn("PROTONPATH", env)
+
+    def test_game_runs_in_the_configured_runtime(self):
+        command, env = self.get_launch_parameters("linux", {"runtime": Runtime.SCOUT.value})
+        self.assertEqual(command, [UMU_PATH, *GAME_COMMAND])
+        self.assertEqual(env["PROTONPATH"], "umu-scout")
+
+    def test_lutris_libraries_are_not_added_in_a_container(self):
+        _command, env = self.get_launch_parameters("linux", {"runtime": Runtime.STEAMRT4.value})
+        self.assertNotIn("LD_LIBRARY_PATH", env)
+
+    def test_game_library_path_moves_inside_the_container(self):
+        library_path = ":".join(LIBRARY_PATHS)
+        command, env = self.get_launch_parameters(
+            "linux", {"runtime": Runtime.STEAMRT4.value}, ld_library_path=library_path
+        )
+        self.assertNotIn("LD_LIBRARY_PATH", env)
+        self.assertIn(library_path, command)
+        self.assertEqual(command[-len(GAME_COMMAND) :], GAME_COMMAND)
+
+    def test_wrappers_stay_outside_the_container(self):
+        command, _env = self.get_launch_parameters(
+            "linux", {"runtime": Runtime.STEAMRT4.value, "prefix_command": "nice -n 5"}
+        )
+        self.assertEqual(command, ["nice", "-n", "5", UMU_PATH, *GAME_COMMAND])
+
+    def test_wine_is_never_wrapped(self):
+        command, env = self.get_launch_parameters("wine", {"runtime": Runtime.STEAMRT4.value})
+        self.assertEqual(command, GAME_COMMAND)
+        self.assertNotIn("RUNTIMEPATH", env)
+
+
+class TestRunningARunnerAlone(TestCase):
+    """A runner run by itself, not to play a game, still runs in its runtime."""
+
+    def run_runner(self, runtime):
+        from lutris.runners.runner import Runner
+
+        runner = Runner()
+        runner.runnable_alone = True
+        with (
+            patch.object(proton, "get_umu_path", return_value=UMU_PATH),
+            patch.object(Runner, "is_installed", return_value=True),
+            patch.object(Runner, "get_run_data", return_value={"command": ["/runners/fake/bin/fake"], "env": {}}),
+            patch.object(Runner, "get_runtime", return_value=runtime),
+            patch.object(Runner, "prelaunch"),
+            patch("lutris.runners.runner.MonitoredCommand") as monitored_command,
+        ):
+            runner.run(None)
+        args, kwargs = monitored_command.call_args
+        return args[0], kwargs["env"]
+
+    def test_a_runner_made_for_a_container_runs_in_it(self):
+        command, env = self.run_runner(Runtime.STEAMRT4)
+        self.assertEqual(command, [UMU_PATH, "/runners/fake/bin/fake"])
+        self.assertEqual(env["RUNTIMEPATH"], "steamrt4")
+
+    def test_a_runner_for_the_host_runs_directly(self):
+        command, env = self.run_runner(Runtime.HOST)
+        self.assertEqual(command, ["/runners/fake/bin/fake"])
+        self.assertNotIn("RUNTIMEPATH", env)
