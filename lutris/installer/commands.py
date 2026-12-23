@@ -19,6 +19,7 @@ from lutris.monitored_command import MonitoredCommand
 from lutris.runners import InvalidRunnerError, import_runner, import_task
 from lutris.runners.wine import wine
 from lutris.util import extract, linux, selective_merge, system
+from lutris.util.downloader import DOWNLOAD_SUSPEND_INHIBITOR
 from lutris.util.fileio import EvilConfigParser, MultiOrderedDict
 from lutris.util.gog import apply_gog_config, find_gog_config_dir, find_installed_product_ids
 from lutris.util.gogdl import clear_stale_manifest, get_setup_commands, run_gogdl
@@ -892,16 +893,18 @@ class CommandsMixin:
                 stop_gogdl()
 
         try:
-            outcome = run_gogdl(
-                command=command,
-                game_id=game_id,
-                path=install_path,
-                platform=platform,
-                lang=lang,
-                dlcs=dlcs,
-                progress_callback=progress_callback,
-                on_started=on_gogdl_started,
-            )
+            # gogdl downloads in its own process, outside the downloaders that do this
+            with DOWNLOAD_SUSPEND_INHIBITOR.inhibit():
+                outcome = run_gogdl(
+                    command=command,
+                    game_id=game_id,
+                    path=install_path,
+                    platform=platform,
+                    lang=lang,
+                    dlcs=dlcs,
+                    progress_callback=progress_callback,
+                    on_started=on_gogdl_started,
+                )
         except FileNotFoundError as err:
             raise ScriptingError(_("gogdl runtime component not found. Please update your Lutris runtime.")) from err
         except Exception as err:

@@ -310,6 +310,17 @@ class TestGogdlSetupPath(TestCase):
         self.interpreter.gogdl_setup({"game_id": "1"})
         self.task.assert_not_called()
 
+    def test_gogdl_keeps_the_computer_awake(self):
+        from lutris.util.downloader import DOWNLOAD_SUSPEND_INHIBITOR
+
+        active_during_download = []
+        self.run_gogdl.side_effect = lambda **_kwargs: active_during_download.append(
+            DOWNLOAD_SUSPEND_INHIBITOR in DOWNLOAD_SUSPEND_INHIBITOR._active
+        )
+        self.interpreter.gogdl_setup({"game_id": "1"})
+        self.assertEqual(active_during_download, [True])
+        self.assertNotIn(DOWNLOAD_SUSPEND_INHIBITOR, DOWNLOAD_SUSPEND_INHIBITOR._active)
+
     def test_download_targets_parent_directory(self):
         self.interpreter.gogdl_setup({"game_id": "1", "command": "download"})
         self.assertEqual(self.run_gogdl.call_args.kwargs["path"], self.tmp.name)
