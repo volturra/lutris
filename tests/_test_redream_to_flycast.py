@@ -50,3 +50,26 @@ class RedreamToFlycastTest(DatabaseTester):
         game_id = games_db.add_game(name="Bare", runner="redream")
         redream_to_flycast.migrate()
         self.assertEqual(games_db.get_game_by_field(game_id, "id")["runner"], "libretro")
+
+    def write_config(self, name, text):
+        configpath = name.lower() + "-1"
+        with open(os.path.join(self.config_dir, configpath + ".yml"), "w", encoding="utf-8") as config_file:
+            config_file.write(text)
+        return games_db.add_game(name=name, runner="redream", configpath=configpath, installed=1)
+
+    def test_broken_configs_are_skipped_and_kept(self):
+        """A config that can't be migrated must not stop Lutris from starting."""
+        texts = {
+            "Empty": "game:\n",
+            "List": "- a\n",
+            "Unsafe": "game: !!python/tuple [1, 2]\n",
+            "Unparsable": "game: {main_file: /roms/a.chd\n",
+        }
+        game_ids = {name: self.write_config(name, text) for name, text in texts.items()}
+        good_id = self.add_game("Shenmue", "redream", {"game": {"main_file": ROM}})
+        redream_to_flycast.migrate()
+        for name, text in texts.items():
+            game = games_db.get_game_by_field(game_ids[name], "id")
+            with open(os.path.join(self.config_dir, game["configpath"] + ".yml"), encoding="utf-8") as config_file:
+                self.assertEqual(config_file.read(), text, name)
+        self.assertEqual(self.read_config(good_id), ("libretro", {"game": {"main_file": ROM, "core": "flycast"}}))
