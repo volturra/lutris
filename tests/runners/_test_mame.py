@@ -160,3 +160,12 @@ class TestUserFiles(unittest.TestCase):
                 self.assertEqual(kept_file.read(), "current")
         self.assertTrue(os.path.isfile(os.path.join(self.config_dir, "cfg", "galaga.cfg")))
         self.assertTrue(os.path.isfile(os.path.join(self.build_dir, "cfg", "pacman.cfg")))
+
+    def test_plugin_data_is_moved_out_of_the_runner_dir(self):
+        """Plugins like hiscore keep their data in folders of the working directory."""
+        for folder in ("hiscore", "autofire", "inputmacro"):
+            self.write_file(self.build_dir, folder, "pacman.hi", content="scores")
+        self.prelaunch()
+        for folder in ("hiscore", "autofire", "inputmacro"):
+            self.assertTrue(os.path.isfile(os.path.join(self.config_dir, folder, "pacman.hi")), folder)
+        self.assertEqual(os.listdir(self.build_dir), ["mame"])

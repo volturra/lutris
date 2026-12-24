@@ -23,6 +23,8 @@ INI_FILES = (MAME_INI_FILE, "ui.ini", "plugin.ini")
 # Default folders of MAME's output directory options. They are relative to the working
 # directory, like the search paths below.
 OUTPUT_DIRECTORIES = ("cfg", "nvram", "inp", "sta", "snap", "diff", "comments", "share")
+# Folders the plugins keep their data in, under MAME's homepath, which is the working directory too
+PLUGIN_DATA_DIRECTORIES = ("hiscore", "autofire", "inputmacro")
 # Search path options whose files come with the MAME build and must match it, with their folder.
 BUILD_PATH_OPTIONS = {"hashpath": "hash", "pluginspath": "plugins", "languagepath": "language", "bgfx_path": "bgfx"}
 # Search path options the user's own files are looked up in before those of the build.
@@ -298,7 +300,9 @@ class mame(Runner):  # pylint: disable=invalid-name
         return MAME_CONFIG_DIR
 
     def get_legacy_user_files(self) -> dict[str, str]:
-        return {name: os.path.join(MAME_CONFIG_DIR, name) for name in INI_FILES + OUTPUT_DIRECTORIES}
+        names = INI_FILES + OUTPUT_DIRECTORIES + PLUGIN_DATA_DIRECTORIES
+        return {name: os.path.join(MAME_CONFIG_DIR, name) for name in names}
+
 
     @property
     def default_path(self) -> str | None:
