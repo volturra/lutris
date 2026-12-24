@@ -161,6 +161,14 @@ class TestUserFiles(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.config_dir, "cfg", "galaga.cfg")))
         self.assertTrue(os.path.isfile(os.path.join(self.build_dir, "cfg", "pacman.cfg")))
 
+    def test_mame_run_alone_finds_its_settings_and_build_files(self):
+        """MAME started by itself runs from ~/.mame too, so it needs the same paths as a game."""
+        command = self.get_runner().get_run_data()["command"]
+        self.assertEqual(command[0], self.executable)
+        self.assertEqual(self.get_option(command, "-inipath"), self.config_dir)
+        self.assertEqual(self.get_option(command, "-pluginspath"), os.path.join(self.build_dir, "plugins"))
+        self.assertEqual(self.get_option(command, "-hashpath"), os.path.join(self.build_dir, "hash"))
+
     def test_plugin_data_is_moved_out_of_the_runner_dir(self):
         """Plugins like hiscore keep their data in folders of the working directory."""
         for folder in ("hiscore", "autofire", "inputmacro"):

@@ -303,6 +303,10 @@ class mame(Runner):  # pylint: disable=invalid-name
         names = INI_FILES + OUTPUT_DIRECTORIES + PLUGIN_DATA_DIRECTORIES
         return {name: os.path.join(MAME_CONFIG_DIR, name) for name in names}
 
+    def get_run_data(self) -> dict[str, Any]:
+        """MAME run by itself starts in its config folder as well, so it needs the paths a game gets."""
+        command = self.get_command() + ["-inipath", self.config_dir] + self._get_build_path_params()
+        return {"command": command, "env": self.get_env()}
 
     @property
     def default_path(self) -> str | None:
