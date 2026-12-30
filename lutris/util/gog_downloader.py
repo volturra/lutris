@@ -557,6 +557,8 @@ class GOGDownloader(BaseDownloader):
                     self.RETRY_DELAY,
                 )
                 time.sleep(self.RETRY_DELAY)
+                if self.stop_request and self.stop_request.is_set():
+                    return
 
         self.on_download_completed()
 

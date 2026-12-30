@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from lutris.util.download_progress import DownloadProgress
 from lutris.util.downloader import DEFAULT_CHUNK_SIZE, BaseDownloader
 from lutris.util.gog_downloader import GOGDownloader
@@ -242,6 +244,21 @@ class TestFallbackToSingleStream(TestCase):
         self.assertTrue(os.path.isfile(dest))
         with open(dest, "rb") as f:
             self.assertEqual(f.read(), test_data)
+
+    def test_cancel_during_retry_wait_does_not_download_again(self):
+        dest = str(self.tmp_path / "file.bin")
+        dl = GOGDownloader("https://cdn.gog.com/file.bin", dest)
+        dl.stop_request = threading.Event()
+
+        def cancel_while_waiting(_delay):
+            dl.stop_request.set()
+
+        with patch.object(dl, "_transfer_single_stream", side_effect=requests.ConnectionError("reset")) as transfer:
+            with patch("lutris.util.gog_downloader.time.sleep", side_effect=cancel_while_waiting):
+                dl._single_stream_download("https://cdn.gog.com/file.bin", {})
+
+        self.assertEqual(transfer.call_count, 1)
+        self.assertFalse(os.path.exists(dest))
 
     def test_fallback_when_file_too_small(self):
         dest = str(self.tmp_path / "small.bin")
