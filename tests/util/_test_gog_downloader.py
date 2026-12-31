@@ -254,8 +254,9 @@ class TestFallbackToSingleStream(TestCase):
             dl.stop_request.set()
 
         with patch.object(dl, "_transfer_single_stream", side_effect=requests.ConnectionError("reset")) as transfer:
-            with patch("lutris.util.gog_downloader.time.sleep", side_effect=cancel_while_waiting):
-                dl._single_stream_download("https://cdn.gog.com/file.bin", {})
+            with patch.object(dl, "_wait_to_retry", side_effect=cancel_while_waiting):
+                with self.assertRaises(requests.ConnectionError):
+                    dl._single_stream_download("https://cdn.gog.com/file.bin", {})
 
         self.assertEqual(transfer.call_count, 1)
         self.assertFalse(os.path.exists(dest))
