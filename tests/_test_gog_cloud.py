@@ -686,6 +686,12 @@ class TestResolveSavePath(unittest.TestCase):
         result = resolve_save_path(loc, "/opt/games/mygame", is_native=False)
         self.assertIsNone(result)
 
+    def test_install_path_needs_no_prefix(self):
+        # Games run with DOSBox or ScummVM have no Wine prefix
+        loc = CloudSaveLocation(name="saves", location="<?INSTALL?>\\SAVE")
+        result = resolve_save_path(loc, "/opt/games/mygame", is_native=False)
+        self.assertEqual(result, "/opt/games/mygame/SAVE")
+
     def test_wine_default_user(self):
         loc = CloudSaveLocation(name="saves", location="<?INSTALL?>/saves")
         with patch.dict(os.environ, {"USER": "defaultwine"}):

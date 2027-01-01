@@ -642,6 +642,12 @@ def resolve_save_path(
         resolved = os.path.expandvars(os.path.expanduser(resolved))
         return os.path.normpath(resolved)
 
+    # A path inside the game's folder needs no Wine prefix, which games
+    # run with DOSBox or ScummVM don't have
+    if not wine_prefix and "%" not in resolved:
+        resolved = os.path.normpath(resolved.replace("\\", "/"))
+        return resolved if os.path.isabs(resolved) else None
+
     # For Wine games, resolve Windows paths within the Wine prefix
     if not wine_prefix:
         logger.error("Wine prefix required for resolving Windows save paths")
