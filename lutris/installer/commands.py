@@ -898,7 +898,11 @@ class CommandsMixin:
         game_path = find_gog_config_dir(install_path)
         if not game_path:
             return
-        product_ids = set(dlcs.split(",")) if isinstance(dlcs, str) else find_installed_product_ids(game_path)
+        if isinstance(dlcs, str):
+            # GOG's product IDs are numbers; anything else could lead outside the game's folder
+            product_ids = {dlc.strip() for dlc in dlcs.split(",") if dlc.strip().isascii() and dlc.strip().isdigit()}
+        else:
+            product_ids = find_installed_product_ids(game_path)
 
         if self.installer.runner != "wine":
             for product_id in sorted(product_ids):

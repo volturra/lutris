@@ -320,6 +320,19 @@ class TestGogdlSetupPath(TestCase):
         self.get_setup_commands.assert_not_called()
         self.post_install.assert_called_once()
 
+    def test_only_numeric_dlc_ids_are_set_up(self):
+        self.interpreter.installer.runner = "dosbox"
+        outside_path = os.path.join(self.tmp.name, "outside", "app")
+        os.makedirs(outside_path)
+        open(os.path.join(outside_path, "secret.txt"), "w", encoding="utf-8").close()
+        dlc_path = os.path.join(self.game_dir, "gog-support", "2", "app")
+        os.makedirs(dlc_path)
+        open(os.path.join(dlc_path, "dlc.txt"), "w", encoding="utf-8").close()
+        dlcs = "../../outside, %s, 2" % os.path.dirname(outside_path)
+        self.interpreter.gogdl_setup({"game_id": "1", "dlcs": dlcs, "preserve_manifest": True})
+        self.assertFalse(os.path.exists(os.path.join(self.game_dir, "secret.txt")))
+        self.assertTrue(os.path.isfile(os.path.join(self.game_dir, "dlc.txt")))
+
     def test_setup_failure_does_not_fail_the_install(self):
         self.get_setup_commands.side_effect = RuntimeError("no interpreter")
         self.interpreter.gogdl_setup({"game_id": "1"})
