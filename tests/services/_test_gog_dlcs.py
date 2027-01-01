@@ -411,3 +411,23 @@ class TestGOGDLCFetcher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDLCInstallersForRunner(unittest.TestCase):
+    """DLCs are offered for the runner their game was installed with."""
+
+    installers = [{"runner": runner, "slug": runner} for runner in ("wine", "linux", "dosbox", "scummvm")]
+
+    def get_slugs(self, runner):
+        service = GOG.GOGService()
+        with patch.object(service, "get_dlc_installers_owned", return_value=self.installers):
+            return [installer["slug"] for installer in service.get_dlc_installers_runner({}, runner)]
+
+    def test_dosbox_and_scummvm_games_get_their_dlcs(self):
+        self.assertEqual(self.get_slugs("dosbox"), ["dosbox"])
+        self.assertEqual(self.get_slugs("scummvm"), ["scummvm"])
+
+    def test_other_runners_get_the_wine_dlcs(self):
+        self.assertEqual(self.get_slugs("wine"), ["wine"])
+        self.assertEqual(self.get_slugs("proton"), ["wine"])
+        self.assertEqual(self.get_slugs("linux"), ["linux"])

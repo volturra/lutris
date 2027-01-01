@@ -906,8 +906,8 @@ class GOGService(OnlineService):
         else:
             installers = self.get_dlc_installers(db_game)
 
-        # only handle linux & wine for now
-        if runner != "linux":
+        # DLCs use their game's runner: Linux, DOSBox or ScummVM, or else Wine
+        if runner not in ("linux", "dosbox", "scummvm"):
             runner = "wine"
 
         installers = [installer for installer in installers if installer["runner"] == runner]
