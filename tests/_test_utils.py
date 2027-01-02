@@ -102,6 +102,26 @@ class TestStringUtils(TestCase):
         slug = strings.slugify(name)
         self.assertTrue(len(slug) > 0)
 
+    def test_slugify_tells_nonwestern_names_with_the_same_number_apart(self):
+        names = ["Ведьмак 3", "Готика 3", "三国志14", "信长之野望14", "Метро - Исход", "Сталкер - Зов Припяти"]
+        slugs = [strings.slugify(name) for name in names]
+        self.assertEqual(len(set(slugs)), len(names), slugs)
+        # The same name must always give the same slug, and a slug must stay as it is
+        self.assertEqual([strings.slugify(name) for name in names], slugs)
+        self.assertEqual([strings.slugify(slug) for slug in slugs], slugs)
+
+    def test_slugify_keeps_numbers_and_latin_letters(self):
+        for name, slug in (
+            ("1942", "1942"),
+            ("2048™", "2048"),
+            ("720°", "720"),
+            ("Quake™ 3", "quake-3"),
+            ("Pokémon 3", "pokemon-3"),
+            ("Half-Life 2: Эпизод 1", "half-life-2-1"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(strings.slugify(name), slug)
+
     def test_gtk_safe_urls(self):
         self.assertEqual(strings.gtk_safe_urls("foo bar"), "foo bar")
         self.assertEqual(
@@ -117,6 +137,56 @@ class TestStringUtils(TestCase):
             'bar <a href="http://strycore.com">http://strycore.com</a>'
         )
         self.assertEqual(strings.gtk_safe_urls(text), expected)
+        text = "foo https://mega.nz/file/abc#key~1 bar"
+        expected = 'foo <a href="https://mega.nz/file/abc#key~1">https://mega.nz/file/abc#key~1</a> bar'
+        self.assertEqual(strings.gtk_safe_urls(text), expected)
+
+    @staticmethod
+    def _link(url):
+        escaped = strings.gtk_safe(url)
+        return f'<a href="{escaped}">{escaped}</a>'
+
+    def test_gtk_safe_urls_keeps_every_url_character(self):
+        # RFC 3986 section 2: unreserved and reserved characters, plus "%" for percent-encoding
+        for char in "ABCXYZabcxyz0189-._~:/?#[]@!$&'()*+,;=%":
+            with self.subTest(char=char):
+                url = f"http://a.com/x{char}y"
+                self.assertEqual(strings.gtk_safe_urls(url), self._link(url))
+
+    def test_gtk_safe_urls_ends_link_at_non_url_characters(self):
+        # None of these may appear unencoded in a URL, so the link stops before them
+        for char in ' \t\n<>"^\\`{|}é':
+            with self.subTest(char=char):
+                text = f"http://a.com/x{char}y"
+                self.assertEqual(
+                    strings.gtk_safe_urls(text), self._link("http://a.com/x") + strings.gtk_safe(f"{char}y")
+                )
+
+    def test_gtk_safe_urls_with_html_in_text(self):
+        # Some installer descriptions contain HTML links; the tags must not end up in the URL
+        url = "https://outstar.itch.io/lootkeeper"
+        self.assertEqual(
+            strings.gtk_safe_urls(f'<a href="{url}">{url}</a>'),
+            f"&lt;a href=&quot;{self._link(url)}&quot;&gt;{self._link(url)}&lt;/a&gt;",
+        )
+        url = "http://www.fullyramblomatic.com/6days/"
+        self.assertEqual(
+            strings.gtk_safe_urls(f"<a href={url}>fullyramblomatic.com</a>"),
+            f"&lt;a href={self._link(url)}&gt;fullyramblomatic.com&lt;/a&gt;",
+        )
+        self.assertEqual(strings.gtk_safe_urls("<http://lutris.net>"), f"&lt;{self._link('http://lutris.net')}&gt;")
+
+    def test_gtk_safe_urls_escapes_markup(self):
+        self.assertEqual(
+            strings.gtk_safe_urls("<b>x</b> http://a.com/?a=1&b=2"),
+            '&lt;b&gt;x&lt;/b&gt; <a href="http://a.com/?a=1&amp;b=2">http://a.com/?a=1&amp;b=2</a>',
+        )
+
+    def test_gtk_safe_urls_links_only_http_and_https(self):
+        self.assertEqual(strings.gtk_safe_urls("https://a.com"), self._link("https://a.com"))
+        for text in ("ftp://a.com", "www.a.com", "file:///home/a"):
+            with self.subTest(text=text):
+                self.assertEqual(strings.gtk_safe_urls(text), text)
 
     def test_get_formatted_playtime(self):
         self.assertEqual(strings.get_formatted_playtime(None), strings.NO_PLAYTIME)

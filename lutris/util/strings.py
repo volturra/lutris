@@ -36,9 +36,11 @@ def slugify(value: str) -> str:
     _value = _value.decode("utf-8")
     _value = str(re.sub(r"[^\w\s-]", "", _value)).strip().lower()
     slug = re.sub(r"[-\s]+", "-", _value)
-    if not slug:
-        # The slug is empty, likely because the string contains only non-latin
-        # characters
+    had_letters = any(c.isalpha() for c in str(value))
+    has_letters = any(c.isalpha() for c in slug)
+    if not slug or (had_letters and not has_letters):
+        # Non-latin letters are dropped, and numbers alone can't tell titles apart:
+        # "Ведьмак 3" and "Готика 3" would both be "3"
         slug = get_uuid_from_string(value)
     return slug
 
@@ -152,7 +154,8 @@ def gtk_safe_urls(text: str) -> str:
     if not text:
         return ""
 
-    parts = re.split(r"(http[s]?://(" r"?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\(\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+)", text)
+    # The characters RFC 3986 allows in a URL; anything else, such as a space or "<", ends the link
+    parts = re.split(r"(https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+)", text)
 
     for index, part in enumerate(parts):
         if len(part) > 0:
